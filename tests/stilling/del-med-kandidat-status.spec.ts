@@ -49,6 +49,30 @@ const fristUtløpt = (deltTidspunkt: string) =>
     TilstandPåForespørsel.SVARFRIST_UTLOPT,
     PASSERT_FRIST,
   );
+const samtykkeUtløpt = (deltTidspunkt: string) =>
+  forespørsel(
+    deltTidspunkt,
+    TilstandPåForespørsel.SAMTYKKE_UTLOPT,
+    PASSERT_FRIST,
+    {
+      harSvartJa: true,
+      svarTidspunkt: deltTidspunkt,
+      svarGyldigTil: '2026-02-01T00:00:00+01:00',
+    },
+  );
+const samtykkeTrukket = (deltTidspunkt: string) => ({
+  ...forespørsel(
+    deltTidspunkt,
+    TilstandPåForespørsel.HAR_SVART,
+    PASSERT_FRIST,
+    {
+      harSvartJa: true,
+      svarTidspunkt: deltTidspunkt,
+    },
+  ),
+  trukket: true,
+  trukketTidspunkt: '2026-02-01T10:00:00',
+});
 
 const lagJobbsøker = (
   forespørsler: ForespørselOmDelingAvCvDTO[],
@@ -158,6 +182,54 @@ test.describe('Del med kandidat – status fra nyeste forespørsel', () => {
     await expect(modal).toBeHidden();
     expect(nyeForespørsler).toHaveLength(1);
   });
+
+  for (const { navn, nyeste, banner } of [
+    {
+      navn: 'samtykket er utløpt',
+      nyeste: samtykkeUtløpt('2026-01-02T10:00:00'),
+      banner: '1 jobbsøker har tidligere samtykket, men samtykket er utløpt.',
+    },
+    {
+      navn: 'samtykket er trukket',
+      nyeste: samtykkeTrukket('2026-01-02T10:00:00'),
+      banner: '1 jobbsøker har trukket samtykket til å dele CV-en.',
+    },
+  ]) {
+    test(`Kan spørre på nytt når ${navn}`, async ({ page }) => {
+      await mockKandidatliste(page, [
+        venterPåSvar('2026-01-01T10:00:00'),
+        nyeste,
+      ]);
+      const nyeForespørsler: string[] = [];
+      await page.route('**/foresporsler/kandidat/*', (route) => {
+        nyeForespørsler.push(route.request().url());
+        return route.fulfill({ json: {} });
+      });
+      const førstegangsForespørsler: string[] = [];
+      await page.route(
+        '**/foresporsel-om-deling-av-cv/foresporsler',
+        (route) => {
+          førstegangsForespørsler.push(route.request().url());
+          return route.fulfill({ json: {} });
+        },
+      );
+
+      const modal = await åpneDelMedKandidatModal(page);
+
+      await expect(modal.getByText(banner)).toBeVisible();
+      await expect(
+        modal.getByText('Spør om deling på nytt for 1 jobbsøker.'),
+      ).toBeVisible();
+      await expect(modal.getByText('Deler for første gang')).toBeHidden();
+
+      await modal.getByRole('button', { name: 'Del stilling' }).click();
+      await expect(modal).toBeHidden();
+      expect(nyeForespørsler).toEqual([
+        expect.stringContaining(`/foresporsler/kandidat/${AKTØR_ID}`),
+      ]);
+      expect(førstegangsForespørsler).toHaveLength(0);
+    });
+  }
 
   test('Kan ikke spørre på nytt når nyeste forespørsel venter på svar', async ({
     page,
