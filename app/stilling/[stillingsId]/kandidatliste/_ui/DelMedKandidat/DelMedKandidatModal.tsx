@@ -60,6 +60,12 @@ const DelMedKandidatModal: FC<DelMedKandidatModalProps> = ({
   const kandidaterFristUtløpt = kandidaterMedStatus(
     CvDelingStatus.FRIST_UTLØPT,
   );
+  const kandidaterSamtykkeUtløpt = kandidaterMedStatus(
+    CvDelingStatus.SAMTYKKE_UTLØPT,
+  );
+  const kandidaterSamtykkeTrukket = kandidaterMedStatus(
+    CvDelingStatus.SAMTYKKE_TRUKKET,
+  );
   const kandidaterSvartJa = kandidaterMedStatus(CvDelingStatus.SVART_JA);
 
   const aktørIder = (kandidater: KandidatVisningProps[]) =>
@@ -71,6 +77,8 @@ const DelMedKandidatModal: FC<DelMedKandidatModalProps> = ({
   const delPåNytt = aktørIder([
     ...kandidaterSvartNei,
     ...kandidaterFristUtløpt,
+    ...kandidaterSamtykkeUtløpt,
+    ...kandidaterSamtykkeTrukket,
   ]);
 
   const deaktivertBegrunnelse =
@@ -155,6 +163,8 @@ const DelMedKandidatModal: FC<DelMedKandidatModalProps> = ({
     [CvDelingStatus.VENTER_PÅ_SVAR]: 'Venter på svar',
     [CvDelingStatus.SVART_NEI]: 'Har tidligere svart nei',
     [CvDelingStatus.FRIST_UTLØPT]: 'Frist utløpt',
+    [CvDelingStatus.SAMTYKKE_UTLØPT]: 'Samtykke utløpt',
+    [CvDelingStatus.SAMTYKKE_TRUKKET]: 'Samtykke trukket',
     [CvDelingStatus.IKKE_SPURT]: 'Ikke spurt',
   };
 
@@ -211,6 +221,18 @@ const DelMedKandidatModal: FC<DelMedKandidatModalProps> = ({
             <Alert variant='warning' size='small' className='mb-1'>
               {antallJobbsøkere(kandidaterFristUtløpt.length)} har tidligere
               fått spørsmål, men ikke svart innen fristen.
+            </Alert>
+          )}
+          {kandidaterSamtykkeUtløpt.length > 0 && (
+            <Alert variant='warning' size='small' className='mb-1'>
+              {antallJobbsøkere(kandidaterSamtykkeUtløpt.length)} har tidligere
+              samtykket, men samtykket er utløpt.
+            </Alert>
+          )}
+          {kandidaterSamtykkeTrukket.length > 0 && (
+            <Alert variant='warning' size='small' className='mb-1'>
+              {antallJobbsøkere(kandidaterSamtykkeTrukket.length)} har trukket
+              samtykket til å dele CV-en.
             </Alert>
           )}
           {kandidaterSvartJa.length > 0 && (

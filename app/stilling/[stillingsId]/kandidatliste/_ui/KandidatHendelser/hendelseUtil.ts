@@ -8,6 +8,8 @@ export enum CvDelingStatus {
   SVART_JA = 'SVART_JA',
   SVART_NEI = 'SVART_NEI',
   FRIST_UTLØPT = 'FRIST_UTLØPT',
+  SAMTYKKE_UTLØPT = 'SAMTYKKE_UTLØPT',
+  SAMTYKKE_TRUKKET = 'SAMTYKKE_TRUKKET',
 }
 
 const deltTidspunkt = (hendelse: KandidatHendelseInformasjon): number =>
@@ -45,6 +47,10 @@ export const cvDelingStatus = (
       return CvDelingStatus.SVART_NEI;
     case KandidatHendelseType.Frist_for_deling_av_cv_utløpt:
       return CvDelingStatus.FRIST_UTLØPT;
+    case KandidatHendelseType.Samtykke_til_deling_av_cv_utløpt:
+      return CvDelingStatus.SAMTYKKE_UTLØPT;
+    case KandidatHendelseType.Samtykke_trukket:
+      return CvDelingStatus.SAMTYKKE_TRUKKET;
     case KandidatHendelseType.Spurt_om_å_dele_CV:
     case KandidatHendelseType.Spurt_om_å_dele_CV_IKKE_DIGITAL:
       return svarfristErPassert(nyeste)
