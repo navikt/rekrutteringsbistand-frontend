@@ -52,7 +52,7 @@ const Driftsmelding = () => {
         <VStack className='pb-2'>
           <GlobalAlert.Title>
             Rekrutteringsbistand er delvis utilgjengelig mandag 30. november kl.
-            13.30–14.00
+            13.30–14.30
           </GlobalAlert.Title>
           <BodyShort size='small'>
             Vi gjør en teknisk oppgradering. Kandidatlister på stillinger,
