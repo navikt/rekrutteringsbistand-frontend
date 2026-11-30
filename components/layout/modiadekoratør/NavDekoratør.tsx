@@ -3,29 +3,16 @@
 import DevDekoratør from './DevDekoratør';
 import UtviklerDekoratør from './UtviklerDekoratør';
 import SesjonUtløptVarsel from '@/components/feilhåndtering/SesjonUtløptVarsel';
-import {
-  LinkWithTitle,
-  useGenerateLinks,
-} from '@/components/modia/genererModiaLenke';
+import { LinkWithTitle, useGenerateLinks } from '@/components/modia/genererModiaLenke';
 import { Roller } from '@/components/tilgangskontroll/roller';
 import { useApplikasjonContext } from '@/providers/ApplikasjonContext';
 import { isLocal, isTestMode } from '@/util/env';
 import { getMiljø, Miljø } from '@/util/miljø';
-import {
-  ChevronDownIcon,
-  MenuGridIcon,
-  PersonCircleIcon,
-} from '@navikt/aksel-icons';
-import {
-  BodyShort,
-  Detail,
-  Dropdown,
-  GlobalAlert,
-  InternalHeader,
-  Spacer,
-} from '@navikt/ds-react';
+import { ChevronDownIcon, MenuGridIcon, PersonCircleIcon } from '@navikt/aksel-icons';
+import { BodyShort, Detail, Dropdown, GlobalAlert, InternalHeader, Spacer } from '@navikt/ds-react';
 import { ArrowRight } from 'lucide-react';
 import * as React from 'react';
+import Driftsmelding from '@/components/layout/modiadekoratør/Driftsmelding';
 
 const ModiaKnapper = () => {
   const links = useGenerateLinks();
@@ -101,6 +88,7 @@ const NavDekoratør: React.FC = () => {
             </GlobalAlert.Header>
           </GlobalAlert>
         )}
+      <Driftsmelding />
       <InternalHeader>
         <InternalHeader.Title
           as='h1'
