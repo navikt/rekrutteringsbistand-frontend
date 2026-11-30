@@ -55,7 +55,7 @@ const Driftsmelding = () => {
             13.30–14.30
           </GlobalAlert.Title>
           <BodyShort size='small'>
-            Vi gjør en teknisk oppgradering. Kandidatlister på stillinger,
+            Vi gjør en teknisk oppgradering. Forsiden med statistikk, kandidatlister på stillinger,
             etterregistreringer og formidlinger virker ikke i dette tidsrommet.
             Rekrutteringstreff kan brukes som vanlig. Vi beklager de ulemper
             dette medfører.
