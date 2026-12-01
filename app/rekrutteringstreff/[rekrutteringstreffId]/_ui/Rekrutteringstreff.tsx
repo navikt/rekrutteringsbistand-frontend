@@ -115,7 +115,7 @@ const Rekrutteringstreff: FC = () => {
                     />
                   }
                 >
-                  <SideInnhold>
+                  <SideInnhold utenScroll={faneHarEgenScroll(utkastFane)}>
                     <TabsPanels kunUtkast />
                   </SideInnhold>
                 </SideLayout>

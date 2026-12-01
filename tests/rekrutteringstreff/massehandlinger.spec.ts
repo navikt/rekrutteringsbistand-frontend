@@ -118,7 +118,10 @@ for (const kategori of ['REKRUTTERINGSTREFF', 'WORKOP'] as const) {
       dialog.getByText('Intern status er oppdatert.', { exact: true }),
     ).toHaveCount(3);
     expect(endrede).toEqual(jobbsøkere.map((j) => j.personTreffId));
-    await dialog.getByRole('button', { name: 'Lukk', exact: true }).click();
+    await dialog
+      .getByRole('button', { name: 'Lukk', exact: true })
+      .last()
+      .click();
     await expect(
       page.getByRole('button', { name: /^\d+ markert$/ }),
     ).toHaveCount(0);
@@ -175,7 +178,10 @@ test('Slett beholder feil og utelatte, og et nytt forsøk gjentar ikke vellykked
     dialog.getByText('Slettet fra treffet.', { exact: true }),
   ).toHaveCount(2);
   expect(slettede).toEqual(['TEST-PERSON-1', 'TEST-PERSON-2']);
-  await dialog.getByRole('button', { name: 'Lukk', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: 'Lukk', exact: true })
+    .last()
+    .click();
   await expect(
     page.getByRole('button', { name: '1 markert', exact: true }),
   ).toBeVisible();
@@ -211,6 +217,75 @@ test('Utkast-eiere får markere og endre intern status, men ikke sende invitasjo
   await expect(
     page.getByText('Publiser treffet før du sender invitasjoner.'),
   ).toBeVisible();
+});
+
+test('Utkastlisten har ett rulleområde uten nestet scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await mockSøk(
+    page,
+    Array.from({ length: 25 }, (_, index) => lagJobbsøker(index + 1)),
+  );
+  await gotoApp(page, '/rekrutteringstreff/utkast?visFane=jobbsøkere');
+  const sisteJobbsøker = page.getByRole('checkbox', {
+    name: 'Velg kandidat Eksempel025, Testperson',
+    exact: true,
+  });
+  const rulleområde = page.locator('.scroll-container').filter({
+    has: sisteJobbsøker,
+  });
+  await expect(rulleområde).toHaveCount(1);
+  await expect
+    .poll(() => rulleområde.evaluate((el) => el.scrollHeight > el.clientHeight))
+    .toBe(true);
+  await rulleområde.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(sisteJobbsøker).toBeInViewport();
+  await expect(
+    page.getByRole('checkbox', { name: 'Marker alle på siden', exact: true }),
+  ).toBeInViewport();
+});
+
+test('Kontrollfeil før invitasjon viser at ingen er sendt og kan forsøkes på nytt', async ({
+  page,
+}) => {
+  await mockSøk(page, [lagJobbsøker(1)]);
+  let antallInvitasjonskall = 0;
+  await page.route('**/jobbsoker/inviter', async (route) => {
+    antallInvitasjonskall++;
+    await route.fulfill({ json: {} });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Inviter (1)', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('checkbox').check();
+
+  let avvisKontroll = true;
+  await page.route('**/api/rekrutteringstreff/*/jobbsoker/sok', (route) =>
+    avvisKontroll
+      ? route.fulfill({ status: 503, json: { feil: 'Kontroll utilgjengelig' } })
+      : route.fallback(),
+  );
+  const inviter = dialog.getByRole('button', {
+    name: 'Inviter jobbsøkeren',
+    exact: true,
+  });
+  await inviter.click();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Kunne ikke kontrollere utvalget. Ingen invitasjoner ble sendt. Prøv igjen.',
+  );
+  expect(antallInvitasjonskall).toBe(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Kontroller status på nytt' }),
+  ).toHaveCount(0);
+
+  avvisKontroll = false;
+  await inviter.click();
+  await expect(dialog).not.toBeVisible();
+  expect(antallInvitasjonskall).toBe(1);
 });
 
 test('Inviter kontrollerer markerte på tidligere sider og etter de første 100', async ({

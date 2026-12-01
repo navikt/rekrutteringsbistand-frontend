@@ -104,7 +104,16 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
     const personTreffIder = inviterInternalDtoer.map((j) => j.personTreffId);
 
     try {
-      const utvalgErUendret = await kontrollerUtvalg();
+      let utvalgErUendret: boolean;
+      try {
+        utvalgErUendret = await kontrollerUtvalg();
+      } catch (error) {
+        RekbisError.ensure(error);
+        setFeilmelding(
+          'Kunne ikke kontrollere utvalget. Ingen invitasjoner ble sendt. Prøv igjen.',
+        );
+        return;
+      }
       if (!aktiv.current) {
         setFeilmelding(
           'Treffets status eller tilgangen er endret. Ingen invitasjoner ble sendt.',
@@ -119,16 +128,19 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
         );
         return;
       }
-      await inviterJobbsøkere(rekrutteringstreffId, personTreffIder);
+      try {
+        await inviterJobbsøkere(rekrutteringstreffId, personTreffIder);
+      } catch (error) {
+        RekbisError.ensure(error);
+        setBekreftet(false);
+        setMåKontrollere(true);
+        setFeilmelding(
+          'Kunne ikke bekrefte at alle invitasjonene ble sendt. Kontroller status på nytt før du prøver igjen.',
+        );
+        return;
+      }
       setBekreftet(false);
       onInvitasjonSendt();
-    } catch (error) {
-      RekbisError.ensure(error);
-      setBekreftet(false);
-      setMåKontrollere(true);
-      setFeilmelding(
-        'Kunne ikke bekrefte at alle invitasjonene ble sendt. Kontroller status på nytt før du prøver igjen.',
-      );
     } finally {
       pågår.current = false;
       setIsLoading(false);
