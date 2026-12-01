@@ -1,0 +1,424 @@
+import type {
+  JobbsøkerSøkResponsDTO,
+  JobbsøkerSøkTreffDTO,
+} from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkerSøk';
+import { RekrutteringstreffBaseSchema } from '@/app/api/rekrutteringstreff/[...slug]/useRekrutteringstreff';
+import { AktuellForTreffStatus } from '@/app/rekrutteringstreff/_types/constants';
+import { gotoApp } from '@/tests/gotoApp';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({ storageState: 'tests/.auth/arbeigsgiverrettet.json' });
+
+function lagJobbsøker(
+  index: number,
+  status = 'LAGT_TIL',
+): JobbsøkerSøkTreffDTO {
+  return {
+    personTreffId: `TEST-PERSON-${index}`,
+    fødselsnummer: `TEST-FNR-${index}`,
+    fornavn: 'Testperson',
+    etternavn: `Eksempel${String(index).padStart(3, '0')}`,
+    status,
+    aktuellForTreffStatus: AktuellForTreffStatus.VURDERES,
+    lagtTilDato: null,
+    lagtTilAv: null,
+    lagtTilAvNavn: null,
+    alder: 36,
+    innsatsgruppe: null,
+    minsideHendelser: [],
+    kontornummer: null,
+  };
+}
+
+async function mockSøk(page: Page, jobbsøkere: JobbsøkerSøkTreffDTO[]) {
+  await page.route('**/api/rekrutteringstreff/*/jobbsoker/sok', (route) => {
+    const body = route.request().postDataJSON() as {
+      side: number;
+      antallPerSide: number;
+    };
+    const synlige = jobbsøkere.filter((j) => j.status !== 'SLETTET');
+    const respons: JobbsøkerSøkResponsDTO = {
+      jobbsøkere: synlige.slice(
+        (body.side - 1) * body.antallPerSide,
+        body.side * body.antallPerSide,
+      ),
+      totalt: synlige.length,
+      side: body.side,
+      antallSkjulte: 0,
+      antallSlettede: jobbsøkere.length - synlige.length,
+      antallPerStatus: {},
+      antallPerAktuellForTreffStatus: {},
+      antallPerAldersgruppe: {},
+      antallPerKontor: {},
+    };
+    return route.fulfill({ json: respons });
+  });
+}
+
+async function markerAlle(page: Page) {
+  await page
+    .getByRole('checkbox', { name: 'Marker alle på siden', exact: true })
+    .check();
+}
+
+for (const kategori of ['REKRUTTERINGSTREFF', 'WORKOP'] as const) {
+  test(`Intern status gjelder også inviterte og svarte i ${kategori}`, async ({
+    page,
+  }) => {
+    await page.route('**/api/rekrutteringstreff/publisert', async (route) => {
+      const respons = await route.fetch();
+      const treff = RekrutteringstreffBaseSchema.parse(await respons.json());
+      await route.fulfill({ json: { ...treff, kategori } });
+    });
+    const jobbsøkere = [
+      lagJobbsøker(1),
+      lagJobbsøker(2, 'INVITERT'),
+      lagJobbsøker(3, 'SVART_JA'),
+    ];
+    await mockSøk(page, jobbsøkere);
+    const endrede: string[] = [];
+    await page.route(
+      '**/jobbsoker/*/aktuell-for-treff-status',
+      async (route) => {
+        const id = route.request().url().split('/').at(-2);
+        const jobbsøker = jobbsøkere.find((j) => j.personTreffId === id);
+        expect(jobbsøker).toBeDefined();
+        if (!jobbsøker) throw new Error('Uventet kandidat');
+        expect(route.request().postDataJSON()).toEqual({
+          aktuellForTreffStatus: 'AKTUELL',
+        });
+        jobbsøker.aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+        endrede.push(jobbsøker.personTreffId);
+        await route.fulfill({ json: {} });
+      },
+    );
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    await expect(
+      page.getByRole('button', { name: 'Inviter (1)', exact: true }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Slett (1)', exact: true }),
+    ).toBeEnabled();
+    await page.getByRole('button', { name: 'Endre intern status (3)' }).click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Endre intern status',
+      exact: true,
+    });
+    const tilgjengelighet = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(tilgjengelighet.violations).toEqual([]);
+    await dialog
+      .getByRole('combobox', { name: 'Ny intern status' })
+      .selectOption('AKTUELL');
+    await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
+    await expect(
+      dialog.getByText('Intern status er oppdatert.', { exact: true }),
+    ).toHaveCount(3);
+    expect(endrede).toEqual(jobbsøkere.map((j) => j.personTreffId));
+    await dialog.getByRole('button', { name: 'Lukk', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: /^\d+ markert$/ }),
+    ).toHaveCount(0);
+  });
+}
+
+test('Slett beholder feil og utelatte, og et nytt forsøk gjentar ikke vellykkede', async ({
+  page,
+}) => {
+  const jobbsøkere = [
+    lagJobbsøker(1),
+    lagJobbsøker(2),
+    lagJobbsøker(3, 'INVITERT'),
+  ];
+  await mockSøk(page, jobbsøkere);
+  const slettede: string[] = [];
+  let avvisAndre = true;
+  await page.route('**/jobbsoker/*/slett', async (route) => {
+    const id = route.request().url().split('/').at(-2);
+    if (id === 'TEST-PERSON-2' && avvisAndre) {
+      await route.fulfill({
+        status: 422,
+        json: { feil: 'Har registreringer' },
+      });
+      return;
+    }
+    const jobbsøker = jobbsøkere.find((j) => j.personTreffId === id);
+    if (!jobbsøker) throw new Error('Uventet kandidat');
+    jobbsøker.status = 'SLETTET';
+    slettede.push(jobbsøker.personTreffId);
+    await route.fulfill({ status: 200, body: '' });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Slett (2)', exact: true }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Slett markerte jobbsøkere',
+  });
+  await expect(dialog.getByText(/Utelatt: er allerede invitert/)).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Slett 2 jobbsøkere', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    dialog.getByText(/Kunne ikke slette: statusen er endret/),
+  ).toBeVisible();
+  avvisAndre = false;
+  await dialog
+    .getByRole('button', { name: 'Prøv igjen for gjenstående' })
+    .click();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toHaveCount(2);
+  expect(slettede).toEqual(['TEST-PERSON-1', 'TEST-PERSON-2']);
+  await dialog.getByRole('button', { name: 'Lukk', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '1 markert', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Velg kandidat/ }),
+  ).toHaveCount(1);
+});
+
+test('Utkast-eiere får markere og endre intern status, men ikke sende invitasjon eller legge til', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1)];
+  await mockSøk(page, jobbsøkere);
+  await gotoApp(page, '/rekrutteringstreff/utkast');
+  await expect(
+    page.getByRole('heading', { name: 'Treffet er ikke publisert enda' }),
+  ).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(2);
+  await page.getByRole('tab', { name: /Jobbsøkere/ }).click();
+  await markerAlle(page);
+  await expect(
+    page.getByRole('button', { name: 'Inviter (1)', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Endre intern status (1)' }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Slett (1)', exact: true }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: /Legg til jobbsøker/ }),
+  ).toBeDisabled();
+  await expect(
+    page.getByText('Publiser treffet før du sender invitasjoner.'),
+  ).toBeVisible();
+});
+
+test('Inviter kontrollerer markerte på tidligere sider og etter de første 100', async ({
+  page,
+}) => {
+  const jobbsøkere = Array.from({ length: 101 }, (_, index) =>
+    lagJobbsøker(index + 1),
+  );
+  await mockSøk(page, jobbsøkere);
+  const innsendte: string[][] = [];
+  await page.route('**/jobbsoker/inviter', async (route) => {
+    const body = route.request().postDataJSON() as {
+      personTreffIder: string[];
+    };
+    innsendte.push(body.personTreffIder);
+    for (const j of jobbsøkere)
+      if (body.personTreffIder.includes(j.personTreffId)) j.status = 'INVITERT';
+    await route.fulfill({ json: {} });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await page
+    .getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel001, Testperson',
+      exact: true,
+    })
+    .check();
+  await page
+    .getByRole('combobox', { name: 'Antall per side' })
+    .selectOption('100');
+  await page.getByRole('button', { name: 'Neste side' }).click();
+  await page
+    .getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel101, Testperson',
+      exact: true,
+    })
+    .check();
+  jobbsøkere[0].status = 'INVITERT';
+  await page.getByRole('button', { name: 'Inviter (2)', exact: true }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Inviter jobbsøkeren til treff',
+  });
+  await expect(
+    dialog.getByText('Testperson Eksempel101', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(/Testperson Eksempel001: Utelatt/),
+  ).toBeVisible();
+  await dialog.getByRole('checkbox').check();
+  await dialog
+    .getByRole('button', { name: 'Inviter jobbsøkeren', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  expect(innsendte).toEqual([['TEST-PERSON-101']]);
+  await expect(
+    page.getByRole('button', { name: '1 markert', exact: true }),
+  ).toBeVisible();
+});
+
+test('Statusendring stopper videre kall når tilgangen avvises', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2)];
+  await mockSøk(page, jobbsøkere);
+  const forespørsler: string[] = [];
+  await page.route('**/jobbsoker/*/aktuell-for-treff-status', async (route) => {
+    forespørsler.push(route.request().url());
+    await route.fulfill({ status: 403, json: { feil: 'Ingen tilgang' } });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Endre intern status (2)' }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Endre intern status',
+    exact: true,
+  });
+  await dialog
+    .getByRole('combobox', { name: 'Ny intern status' })
+    .selectOption('KONTAKTET');
+  await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
+  await expect(
+    dialog.getByText('Ikke forsøkt: tilgangen må kontrolleres.'),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Kunne ikke utføre handlingen: du mangler tilgang.'),
+  ).toBeVisible();
+  expect(forespørsler).toHaveLength(1);
+});
+
+test('Endret utvalg krever ny bekreftelse og sletting sender ikke inviterte', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2)];
+  await mockSøk(page, jobbsøkere);
+  const slettede: string[] = [];
+  await page.route('**/jobbsoker/*/slett', async (route) => {
+    const id = route.request().url().split('/').at(-2);
+    if (!id) throw new Error('Mangler ID');
+    slettede.push(id);
+    await route.fulfill({ status: 200, body: '' });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Slett (2)', exact: true }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Slett markerte jobbsøkere',
+  });
+  jobbsøkere[0].status = 'INVITERT';
+  await dialog
+    .getByRole('button', { name: 'Slett 2 jobbsøkere', exact: true })
+    .click();
+  await expect(
+    dialog.getByText(
+      'Utvalget har endret seg. Kontroller listen og bekreft på nytt.',
+    ),
+  ).toBeVisible();
+  expect(slettede).toEqual([]);
+  await dialog
+    .getByRole('button', { name: 'Slett 1 jobbsøker', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toBeVisible();
+  expect(slettede).toEqual(['TEST-PERSON-2']);
+});
+
+test('Usikkert invitasjonsresultat krever statuskontroll og ny bekreftelse', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2)];
+  await mockSøk(page, jobbsøkere);
+  const innsendte: string[][] = [];
+  let avvis = true;
+  await page.route('**/jobbsoker/inviter', async (route) => {
+    const body = route.request().postDataJSON() as {
+      personTreffIder: string[];
+    };
+    innsendte.push(body.personTreffIder);
+    if (avvis) {
+      jobbsøkere[0].status = 'INVITERT';
+      await route.fulfill({ status: 503, json: { feil: 'Ukjent resultat' } });
+    } else {
+      await route.fulfill({ json: {} });
+    }
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Inviter (2)', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('checkbox').check();
+  await dialog
+    .getByRole('button', { name: 'Inviter 2 jobbsøkere', exact: true })
+    .click();
+  await expect(
+    dialog.getByText(/Kunne ikke bekrefte at alle invitasjonene ble sendt/),
+  ).toBeVisible();
+  const antallFørKontroll = innsendte.length;
+  avvis = false;
+  await dialog
+    .getByRole('button', { name: 'Kontroller status på nytt' })
+    .click();
+  await expect(
+    dialog.getByText(/Utvalget er kontrollert på nytt/),
+  ).toBeVisible();
+  expect(innsendte).toHaveLength(antallFørKontroll);
+  const inviter = dialog.getByRole('button', {
+    name: 'Inviter jobbsøkeren',
+    exact: true,
+  });
+  await expect(inviter).toHaveAttribute('aria-disabled', 'true');
+  await dialog.getByRole('checkbox').check();
+  await inviter.click();
+  await expect(dialog).not.toBeVisible();
+  expect(innsendte.at(-1)).toEqual(['TEST-PERSON-2']);
+});
+
+test('Dialogen hindrer dobbeltinnsending og lukking mens sletting pågår', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1)];
+  await mockSøk(page, jobbsøkere);
+  let frigi = () => {};
+  const venter = new Promise<void>((resolve) => {
+    frigi = resolve;
+  });
+  let antallKall = 0;
+  await page.route('**/jobbsoker/*/slett', async (route) => {
+    antallKall++;
+    await venter;
+    await route.fulfill({ status: 200, body: '' });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Slett (1)', exact: true }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Slett markerte jobbsøkere',
+  });
+  await dialog
+    .getByRole('button', { name: 'Slett 1 jobbsøker', exact: true })
+    .dblclick();
+  await expect.poll(() => antallKall).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Avbryt', exact: true }),
+  ).toBeDisabled();
+  frigi();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toBeVisible();
+  expect(antallKall).toBe(1);
+});

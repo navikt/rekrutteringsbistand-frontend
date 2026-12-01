@@ -98,6 +98,30 @@ const Rekrutteringstreff: FC = () => {
         }
 
         if (erUtkast) {
+          if (erTreffEier) {
+            const utkastFane =
+              fane === RekrutteringstreffTabs.JOBBSØKERE
+                ? fane
+                : RekrutteringstreffTabs.OM_TREFFET;
+            return (
+              <Tabs value={utkastFane} onChange={(val) => setFane(val)}>
+                <SideLayout
+                  header={
+                    <RekrutteringstreffHeader
+                      erIForhåndsvisning={true}
+                      onToggleForhåndsvisning={() => navigerTilRediger()}
+                      onBekreftRedigerPublisert={navigerTilRediger}
+                      inTabsContext={true}
+                    />
+                  }
+                >
+                  <SideInnhold>
+                    <TabsPanels kunUtkast />
+                  </SideInnhold>
+                </SideLayout>
+              </Tabs>
+            );
+          }
           return (
             <SideLayout
               header={

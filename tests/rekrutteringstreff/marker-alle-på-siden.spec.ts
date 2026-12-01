@@ -34,17 +34,17 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
     await delvis.check();
 
     const allePåSiden = page.getByRole('checkbox', {
-      name: 'Fjern markerte (9)',
+      name: 'Fjern markerte (25)',
       exact: true,
     });
     await expect(allePåSiden).toBeChecked();
     await expect(allePåSiden).toHaveJSProperty('indeterminate', false);
     await expect(
       page.getByRole('checkbox', { name: /Velg kandidat/, checked: true }),
-    ).toHaveCount(9);
+    ).toHaveCount(25);
     await expect(
       page.getByRole('checkbox', { name: /Velg kandidat/, disabled: true }),
-    ).toHaveCount(16);
+    ).toHaveCount(0);
     await expect(
       page.getByRole('checkbox', {
         name: /Velg kandidat/,
@@ -63,27 +63,27 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
     ).toHaveCount(0);
     await page
       .getByRole('checkbox', {
-        name: 'Marker alle på siden (9 markert)',
+        name: 'Marker alle på siden (25 markert)',
         exact: true,
       })
       .check();
     await expect(
-      page.getByRole('checkbox', { name: 'Fjern markerte (11)', exact: true }),
+      page.getByRole('checkbox', { name: 'Fjern markerte (30)', exact: true }),
     ).toBeChecked();
     await expect(
       page.getByRole('checkbox', { name: /Velg kandidat/, checked: true }),
-    ).toHaveCount(2);
+    ).toHaveCount(5);
     await expect(
       page.getByRole('button', { name: 'Inviter (11)', exact: true }),
     ).toBeEnabled();
-    await page.getByRole('button', { name: '11 markert', exact: true }).click();
+    await page.getByRole('button', { name: '30 markert', exact: true }).click();
     const popover = page.getByRole('dialog');
     await expect(
-      popover.getByRole('heading', { name: 'Markerte jobbsøkere (11)' }),
+      popover.getByRole('heading', { name: 'Markerte jobbsøkere (30)' }),
     ).toBeVisible();
     await expect(
       popover.getByRole('button', { name: 'Fjern kandidat' }),
-    ).toHaveCount(11);
+    ).toHaveCount(30);
     await expect(
       popover.getByText('Etternavn01, Marius', { exact: true }),
     ).toHaveCount(1);
@@ -92,19 +92,19 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
     ).toHaveCount(1);
     await expect(
       popover.getByText('Etternavn04, Håkon', { exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Forrige side' }).click();
     await expect(rader).toHaveCount(25);
     const fjernAlle = page.getByRole('checkbox', {
-      name: 'Fjern markerte (11)',
+      name: 'Fjern markerte (30)',
       exact: true,
     });
     await expect(fjernAlle).toBeChecked();
     await expect(
       page.getByRole('checkbox', { name: /Velg kandidat/, checked: true }),
-    ).toHaveCount(9);
+    ).toHaveCount(25);
     await fjernAlle.uncheck();
     await expect(
       page.getByRole('checkbox', { name: /Velg kandidat/, checked: true }),
@@ -127,7 +127,6 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
   });
 
   for (const { navn, query } of [
-    { navn: 'bare ikke-valgbare jobbsøkere', query: 'status=INVITERT' },
     { navn: 'tomt søkeresultat', query: 'fritekst=TEST-INGEN-TREFF' },
   ]) {
     test(`Deaktiverer massemarkering ved ${navn}`, async ({ page }) => {
@@ -217,7 +216,7 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
     ).toBeEnabled();
 
     førsteErInvitert = true;
-    await expect(første).toBeDisabled();
+    await expect(første).toBeEnabled();
     await expect(
       page.getByRole('button', { name: 'Inviter (0)', exact: true }),
     ).toBeDisabled();
