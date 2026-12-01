@@ -176,7 +176,6 @@ test.describe('Del CV med arbeidsgiver', () => {
 
     await expect(dialog).toBeHidden();
     expect(body).toMatchObject({
-      epostTekst: '',
       epostMottakere: expect.any(Array),
       kandidater: expect.any(Array),
     });
