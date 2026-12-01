@@ -11,7 +11,7 @@ const AKTIV_ENHET_MANGLER = 'AKTIV_ENHET_MANGLER';
  * Sann hvis feilen (eller feilen den pakker inn) er 400 AKTIV_ENHET_MANGLER.
  * Sjekker statuskoden først, så details bare parses for 400-svar.
  */
-const erAktivEnhetMangler = (error: unknown): boolean =>
+export const erAktivEnhetMangler = (error: unknown): boolean =>
   error instanceof RekbisError &&
   ((error.statuskode === 400 &&
     hentBackendFeilkode(error.details) === AKTIV_ENHET_MANGLER) ||
