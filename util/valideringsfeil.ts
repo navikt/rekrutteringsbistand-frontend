@@ -1,3 +1,4 @@
+import { hentBackendFeilkode } from '@/util/backendFeilkode';
 import { RekbisError } from '@/util/rekbisError';
 
 export { erValideringsfeil } from '@/util/rekbisError';
@@ -28,26 +29,6 @@ const VALIDERINGSFEILMELDINGER = new Set([
   ...Object.values(KI_FEILMELDINGER),
   STANDARD_VALIDERINGSFEILMELDING,
 ]);
-
-const tilObjekt = (detaljer: unknown): Record<string, unknown> | null => {
-  if (typeof detaljer === 'object' && detaljer !== null) {
-    return detaljer as Record<string, unknown>;
-  }
-  if (typeof detaljer === 'string') {
-    try {
-      const parsed = JSON.parse(detaljer);
-      return typeof parsed === 'object' && parsed !== null ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-};
-
-const hentBackendFeilkode = (detaljer: unknown): string | undefined => {
-  const feilkode = tilObjekt(detaljer)?.feilkode;
-  return typeof feilkode === 'string' ? feilkode : undefined;
-};
 
 /** Lager en brukervennlig melding for 422-svar basert på feilkoden fra backend. */
 export const lagValideringsfeilmelding = (detaljer: unknown): string => {

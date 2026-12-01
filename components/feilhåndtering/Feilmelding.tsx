@@ -4,7 +4,7 @@ import {
   erChunkfeil,
   lastPåNyttVedChunkfeil,
 } from '@/util/lastPåNyttVedChunkfeil';
-import { RekbisError } from '@/util/rekbisError';
+import { erAktivEnhetMangler, RekbisError } from '@/util/rekbisError';
 import { markerSesjonUtløpt } from '@/util/sesjonUtløpt';
 import { Alert, BodyShort, Button, CopyButton } from '@navikt/ds-react';
 import { logger } from '@navikt/next-logger';
@@ -31,7 +31,9 @@ const Feilmelding: React.FC<IFeilmelding> = ({ zodError, error, message }) => {
         markerSesjonUtløpt();
       } else if (error instanceof RekbisError) {
         const erInfo =
-          error.message.startsWith('Nettverksfeil') || error.statuskode === 403;
+          error.message.startsWith('Nettverksfeil') ||
+          error.statuskode === 403 ||
+          erAktivEnhetMangler(error);
         const loggData = {
           operationId: error.feilkode,
           errorType: 'RekbisError',
