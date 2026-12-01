@@ -1,7 +1,6 @@
 'use client';
 
 import { useJobbsøkerValg } from './JobbsøkerValgContext';
-import LeggTilJobbsøkerKnapp from './LeggTilJobbsøkerKnapp';
 import {
   erValgbarJobbsøker,
   kanBrukeMassehandlinger,
@@ -63,7 +62,6 @@ export default function JobbsøkerHandlingsrad({
             onFjernAlle={fjernAlleValg}
           />
         )}
-        <LeggTilJobbsøkerKnapp størrelse={'small'} />
         {visMassehandlinger && (
           <>
             <Button

@@ -219,6 +219,55 @@ test('Utkast-eiere får markere og endre intern status, men ikke sende invitasjo
   ).toBeVisible();
 });
 
+for (const bredde of [1440, 900, 680]) {
+  test(`Legg til ligger ved filtrene over massehandlingene ved ${bredde}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: bredde, height: 1080 });
+    await mockSøk(page, [lagJobbsøker(1), lagJobbsøker(2)]);
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    const leggTil = page.getByRole('button', {
+      name: 'Legg til jobbsøker',
+      exact: true,
+    });
+    await expect(leggTil).toHaveCount(1);
+    await expect(leggTil).toBeEnabled();
+    const leggTilBoks = await leggTil.boundingBox();
+    const markerBoks = await page
+      .getByRole('button', {
+        name: 'Inviter (2)',
+        exact: true,
+      })
+      .boundingBox();
+    const søkBoks = await page
+      .getByRole('searchbox', { name: 'Jobbsøkersøk' })
+      .boundingBox();
+    if (!leggTilBoks || !markerBoks || !søkBoks)
+      throw new Error('Mangler synlige kontroller');
+    expect(leggTilBoks.y + leggTilBoks.height).toBeLessThanOrEqual(
+      markerBoks.y,
+    );
+    expect(leggTilBoks.x + leggTilBoks.width).toBeLessThanOrEqual(bredde);
+    if (bredde === 1440) {
+      expect(Math.abs(leggTilBoks.y - søkBoks.y)).toBeLessThan(2);
+      expect(leggTilBoks.x).toBeGreaterThan(søkBoks.x + søkBoks.width);
+    }
+    await expect(
+      page.getByRole('button', { name: 'Inviter (2)', exact: true }),
+    ).toBeVisible();
+    await leggTil.click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Finn jobbsøker', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: 'Legg til via fødselsnummer' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: testInfo.outputPath('layout.png') });
+  });
+}
+
 test('Utkastlisten har ett rulleområde uten nestet scroll', async ({
   page,
 }) => {
