@@ -7,12 +7,15 @@ import { customAlphabet } from 'nanoid';
 /** Backend svarer med 400 og denne feilkoden når veilederen ikke har valgt Nav-kontor. */
 const AKTIV_ENHET_MANGLER = 'AKTIV_ENHET_MANGLER';
 
-/** Sjekker statuskoden først, så details bare parses for 400-svar. */
-const erAktivEnhetMangler = (
-  statuskode: number | undefined,
-  details: string,
-): boolean =>
-  statuskode === 400 && hentBackendFeilkode(details) === AKTIV_ENHET_MANGLER;
+/**
+ * Sann hvis feilen (eller feilen den pakker inn) er 400 AKTIV_ENHET_MANGLER.
+ * Sjekker statuskoden først, så details bare parses for 400-svar.
+ */
+const erAktivEnhetMangler = (error: unknown): boolean =>
+  error instanceof RekbisError &&
+  ((error.statuskode === 400 &&
+    hentBackendFeilkode(error.details) === AKTIV_ENHET_MANGLER) ||
+    erAktivEnhetMangler(error.originalError));
 
 /** Sann hvis feilen (eller feilen den pakker inn) er et 422-svar fra backend. */
 export const erValideringsfeil = (error: unknown): boolean =>
@@ -112,8 +115,8 @@ export class RekbisError extends Error {
       } else if (
         this.statuskode === 401 ||
         this.statuskode === 403 ||
-        // 400 AKTIV_ENHET_MANGLER er forventet brukerfeil som vises i UI – ikke rapporter til APM
-        erAktivEnhetMangler(this.statuskode, this.details)
+        // 400 AKTIV_ENHET_MANGLER (også innpakket) er forventet brukerfeil som vises i UI – ikke rapporter til APM
+        erAktivEnhetMangler(this)
       ) {
         logger.info(logData, logMelding);
       } else if (erValideringsfeil(this)) {
