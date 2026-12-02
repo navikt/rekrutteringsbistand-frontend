@@ -114,19 +114,107 @@ for (const kategori of ['REKRUTTERINGSTREFF', 'WORKOP'] as const) {
       .getByRole('combobox', { name: 'Ny intern status' })
       .selectOption('AKTUELL');
     await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
-    await expect(
-      dialog.getByText('Intern status er oppdatert.', { exact: true }),
-    ).toHaveCount(3);
+    await expect(dialog).not.toBeVisible();
     expect(endrede).toEqual(jobbsøkere.map((j) => j.personTreffId));
-    await dialog
-      .getByRole('button', { name: 'Lukk', exact: true })
-      .last()
-      .click();
     await expect(
       page.getByRole('button', { name: /^\d+ markert$/ }),
     ).toHaveCount(0);
   });
 }
+
+for (const alleHarStatus of [false, true]) {
+  test(`Status hopper over ferskt bekreftet målstatus (${alleHarStatus ? 'alle' : 'blandet'}) og lukker`, async ({
+    page,
+  }) => {
+    const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2)];
+    await mockSøk(page, jobbsøkere);
+    const endrede: string[] = [];
+    await page.route(
+      '**/jobbsoker/*/aktuell-for-treff-status',
+      async (route) => {
+        const id = route.request().url().split('/').at(-2);
+        const jobbsøker = jobbsøkere.find((j) => j.personTreffId === id);
+        if (!jobbsøker) throw new Error('Uventet kandidat');
+        jobbsøker.aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+        endrede.push(jobbsøker.personTreffId);
+        await route.fulfill({ json: {} });
+      },
+    );
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    await page.getByRole('button', { name: 'Endre intern status (2)' }).click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Endre intern status',
+      exact: true,
+    });
+    jobbsøkere[0].aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+    if (alleHarStatus)
+      jobbsøkere[1].aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+    await dialog
+      .getByRole('combobox', { name: 'Ny intern status' })
+      .selectOption('AKTUELL');
+    await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
+    await expect(dialog).not.toBeVisible();
+    expect(endrede).toEqual(alleHarStatus ? [] : ['TEST-PERSON-2']);
+    await expect(
+      page.getByRole('button', { name: /^\d+ markert$/ }),
+    ).toHaveCount(0);
+  });
+}
+
+test('Delvis statusfeil beholder dialogen og nytt forsøk behandler bare gjenstående', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2)];
+  await mockSøk(page, jobbsøkere);
+  const endrede: string[] = [];
+  let avvis = true;
+  await page.route('**/jobbsoker/*/aktuell-for-treff-status', async (route) => {
+    const id = route.request().url().split('/').at(-2);
+    const jobbsøker = jobbsøkere.find((j) => j.personTreffId === id);
+    if (!jobbsøker) throw new Error('Uventet kandidat');
+    endrede.push(jobbsøker.personTreffId);
+    if (avvis && id === 'TEST-PERSON-2') {
+      await route.fulfill({ status: 503, json: { feil: 'Ukjent resultat' } });
+    } else {
+      jobbsøker.aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+      await route.fulfill({ json: {} });
+    }
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Endre intern status (2)' }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Endre intern status',
+    exact: true,
+  });
+  await dialog
+    .getByRole('combobox', { name: 'Ny intern status' })
+    .selectOption('AKTUELL');
+  await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
+  await expect(dialog.getByText('1 av 2 er fullført.')).toBeVisible();
+  await expect(
+    dialog.getByText(
+      'Kunne ikke bekrefte resultatet. Kontroller status før du prøver igjen.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: '1 markert',
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toHaveCount(1);
+  avvis = false;
+  await dialog
+    .getByRole('button', { name: 'Prøv igjen for gjenstående' })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  expect(endrede).toEqual(['TEST-PERSON-1', 'TEST-PERSON-2', 'TEST-PERSON-2']);
+  await expect(page.getByRole('button', { name: /^\d+ markert$/ })).toHaveCount(
+    0,
+  );
+});
 
 test('Slett beholder feil og utelatte, og et nytt forsøk gjentar ikke vellykkede', async ({
   page,

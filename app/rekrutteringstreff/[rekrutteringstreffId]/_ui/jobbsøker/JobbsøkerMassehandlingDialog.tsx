@@ -22,7 +22,7 @@ interface Props {
   kanUtføre: boolean;
   kontrollerTreff: () => Promise<boolean>;
   onClose: () => void;
-  onFerdig: (vellykkedeIder: string[]) => Promise<void>;
+  onFerdig: (vellykkedeIder: string[], oppdaterCache: boolean) => Promise<void>;
 }
 
 export default function JobbsøkerMassehandlingDialog({
@@ -97,14 +97,19 @@ export default function JobbsøkerMassehandlingDialog({
         return;
       }
       let stopp = false;
+      let harSendtSkrivekall = false;
       for (const jobbsøker of oppdaterte) {
         const id = jobbsøker.personTreffId;
         if (!kanUtføreMassehandling(handling, jobbsøker)) {
           nyeResultater[id] = utelattBegrunnelse(jobbsøker);
         } else if (stopp || !aktiv.current) {
           nyeResultater[id] = 'Ikke forsøkt: tilgangen må kontrolleres.';
+        } else if (!erSlett && jobbsøker.aktuellForTreffStatus === nyStatus) {
+          nyeVellykkede.push(id);
+          nyeResultater[id] = 'Har allerede valgt intern status.';
         } else {
           try {
+            harSendtSkrivekall = true;
             if (erSlett) {
               await slettJobbsøker(treffId, id);
             } else if (nyStatus) {
@@ -130,7 +135,10 @@ export default function JobbsøkerMassehandlingDialog({
       setResultater((forrige) => ({ ...forrige, ...nyeResultater }));
       setVellykkede((forrige) => [...forrige, ...nyeVellykkede]);
       try {
-        await onFerdig(nyeVellykkede);
+        await onFerdig(nyeVellykkede, harSendtSkrivekall);
+        if (!erSlett && nyeVellykkede.length === venter.length) {
+          onClose();
+        }
       } catch (error) {
         RekbisError.ensure(error);
         setMelding(

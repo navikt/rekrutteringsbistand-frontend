@@ -163,9 +163,9 @@ const JobbsøkereInnhold = () => {
     setInviterModalJobbsøkere([]);
   };
 
-  const håndterFullførte = async (ider: string[]) => {
+  const håndterFullførte = async (ider: string[], oppdaterCache = true) => {
     ider.forEach(fjernEn);
-    await oppdaterJobbsøkere();
+    if (oppdaterCache) await oppdaterJobbsøkere();
   };
 
   const håndterInvitasjonSendt = () => {
