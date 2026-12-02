@@ -44,11 +44,14 @@ export default function VisFormidling() {
           <Fanepanel value='omStillingen'>
             <OmStillingen />
           </Fanepanel>
-          {erEier && (
-            <Fanepanel value='kandidater'>
-              <FormidlingKandidater />
-            </Fanepanel>
-          )}
+          {erEier &&
+            harRolle([
+              Roller.AD_GRUPPE_REKRUTTERINGSBISTAND_ARBEIDSGIVERRETTET,
+            ]) && (
+              <Fanepanel value='kandidater'>
+                <FormidlingKandidater />
+              </Fanepanel>
+            )}
         </SideInnhold>
       </SideLayout>
     </Tabs>
