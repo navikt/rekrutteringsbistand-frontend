@@ -174,8 +174,8 @@ export default function JobbsøkerMassehandlingDialog({
         <Dialog.Body>
           <div className='flex flex-col gap-4'>
             <p>
-              {tillatte.length} av {venter.length} gjenstående markerte
-              jobbsøkere kan {erSlett ? 'slettes' : 'få endret intern status'}.
+              {tillatte.length} av {venter.length} markerte jobbsøkere kan{' '}
+              {erSlett ? 'slettes' : 'få endret intern status'}.
               {erSlett &&
                 ' De fjernes bare fra dette treffet. Inviterte jobbsøkere kan ikke slettes.'}
             </p>
