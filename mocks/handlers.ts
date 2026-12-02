@@ -13,7 +13,7 @@ import { kandidatsammendragMSWHandler } from '@/app/api/kandidat-sok/useKandidat
 import { kandidatSokMSWHandler } from '@/app/api/kandidat-sok/useKandidatsøk.msw';
 import { kontorSøkMSWHandler } from '@/app/api/kandidat-sok/useKontorSøk.msw';
 import { formidleUsynligKandidatMSWHandler } from '@/app/api/kandidat/formidleKandidat.msw';
-import { setKandidatlisteStatusMSWHandler } from '@/app/api/kandidat/setKandidatlisteStatus';
+import { kandidatlisteSkrivingMSWHandlers } from '@/app/api/kandidat/kandidatlisteSkriving.msw';
 import { kandidatIListeMSWHandler } from '@/app/api/kandidat/useKandidatIListe.msw';
 import { kandidatlisteoversiktMSWHandler } from '@/app/api/kandidat/useKandidatListeoversikt.msw';
 import { kandidatlisteInfoMSWHandler } from '@/app/api/kandidat/useKandidatlisteInfo.msw';
@@ -156,7 +156,7 @@ export const mswHandlers = [
   personligeEgenskaperMSWHandler,
   kontorSøkMSWHandler,
   formidleUsynligKandidatMSWHandler,
-  setKandidatlisteStatusMSWHandler,
+  ...kandidatlisteSkrivingMSWHandlers,
   opprettRekrutteringstreffMSWHandler,
   rekrutteringstreffSokMSWHandler,
   behovMetadataMSWHandler,
