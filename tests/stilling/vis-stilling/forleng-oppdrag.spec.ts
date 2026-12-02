@@ -73,11 +73,7 @@ test.describe('Forleng oppdrag – åpner lukket kandidatliste', () => {
           statusKallBody = JSON.parse(postData);
         }
 
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ status: 'ok' }),
-        });
+        await route.fulfill({ status: 204 });
       },
     );
 
@@ -135,11 +131,7 @@ test.describe('Forleng oppdrag – åpner lukket kandidatliste', () => {
       '**/api/kandidat/veileder/kandidatlister/*/status',
       async (route) => {
         statusKallMottatt = true;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ status: 'ok' }),
-        });
+        await route.fulfill({ status: 204 });
       },
     );
 

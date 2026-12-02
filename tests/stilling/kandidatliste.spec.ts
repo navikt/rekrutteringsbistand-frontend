@@ -5,6 +5,9 @@ import { expect, Page, test } from '@playwright/test';
 
 test.use({ storageState: 'tests/.auth/arbeigsgiverrettet.json' });
 
+const kandidaterEndepunkt =
+  /\/api\/kandidat\/veileder\/stilling\/[^/]+\/kandidater(\?.*)?$/;
+
 // ────────────────────────────────────────────────────────
 // Kandidatliste – visning inne i stilling
 // ────────────────────────────────────────────────────────
@@ -164,11 +167,7 @@ test.describe('Del CV med arbeidsgiver', () => {
     let body: Record<string, unknown> | null = null;
     await page.route(DEL_CV_ENDEPUNKT, async (route) => {
       body = route.request().postDataJSON();
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '{}',
-      });
+      await route.fulfill({ status: 204 });
     });
 
     const dialog = await åpneDialog(page);
@@ -190,11 +189,7 @@ test.describe('Del CV med arbeidsgiver', () => {
     await page.route(DEL_CV_ENDEPUNKT, async (route) => {
       if (route.request().method() === 'POST') antallPostKall++;
       await venter;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '{}',
-      });
+      await route.fulfill({ status: 204 });
     });
 
     const dialog = await åpneDialog(page);
@@ -238,11 +233,7 @@ test.describe('Del CV med arbeidsgiver', () => {
     ).toBeEnabled();
 
     await page.route(DEL_CV_ENDEPUNKT, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '{}',
-      }),
+      route.fulfill({ status: 204 }),
     );
     await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
     await expect(dialog).toBeHidden();
@@ -253,11 +244,7 @@ test.describe('Del CV med arbeidsgiver', () => {
     const venter = new Promise<void>((resolve) => (fullfør = resolve));
     await page.route(DEL_CV_ENDEPUNKT, async (route) => {
       await venter;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '{}',
-      });
+      await route.fulfill({ status: 204 });
     });
 
     const dialog = await åpneDialog(page);
@@ -335,9 +322,6 @@ test.describe('Kandidatliste paginering', () => {
 // Kandidatliste – feilvisning ved henting av kandidater
 // ────────────────────────────────────────────────────────
 test.describe('Kandidatliste – feil ved henting av kandidater', () => {
-  const kandidaterEndepunkt =
-    /\/api\/kandidat\/veileder\/stilling\/[^/]+\/kandidater(\?.*)?$/;
-
   const gåTilKandidatlisteMedFeil = async (page: Page, status: number) => {
     await page.route(kandidaterEndepunkt, (route) =>
       route.fulfill({ status, json: { feil: `Syntetisk feil ${status}` } }),
@@ -370,5 +354,54 @@ test.describe('Kandidatliste – feil ved henting av kandidater', () => {
     await expect(page.getByRole('button', { name: 'Ta eierskap' })).toHaveCount(
       0,
     );
+  });
+});
+
+// ────────────────────────────────────────────────────────
+// Kandidatliste – feil ved ny henting etter endring
+// ────────────────────────────────────────────────────────
+test.describe('Kandidatliste – feil ved ny henting etter endring', () => {
+  const INTERN_STATUS_ENDEPUNKT =
+    '**/api/kandidat/veileder/kandidatlister/*/kandidater/*/status';
+
+  test('Viser feil når lista ikke kan hentes etter endret intern status, og laster lista på nytt uten å endre igjen', async ({
+    page,
+  }) => {
+    let antallEndringer = 0;
+    await page.route(INTERN_STATUS_ENDEPUNKT, async (route) => {
+      antallEndringer++;
+      await route.fulfill({ status: 204 });
+    });
+    await gotoApp(page, '/stilling/minStilling');
+    await page.getByRole('tab', { name: /^Jobbsøkere/ }).click();
+    const endreStatusKnapp = page.getByRole('button', {
+      name: 'Endre intern status',
+    });
+    const kort = page
+      .getByTestId('stillings-kort')
+      .filter({ has: endreStatusKnapp })
+      .first();
+    await expect(kort).toBeVisible();
+    const nyStatus =
+      (await kort.getByText('Til intervju').count()) > 0
+        ? 'Kontaktet'
+        : 'Til intervju';
+
+    await page.route(kandidaterEndepunkt, (route) =>
+      route.fulfill({ status: 500, json: { feil: 'Syntetisk feil 500' } }),
+    );
+    await kort.getByRole('button', { name: 'Endre intern status' }).click();
+    await page.getByRole('menuitem', { name: nyStatus }).click();
+
+    await expect(
+      page.getByText('Feil ved henting av kandidater'),
+    ).toBeVisible();
+    expect(antallEndringer).toBe(1);
+
+    await page.unroute(kandidaterEndepunkt);
+    await page.reload();
+    await page.getByRole('tab', { name: /^Jobbsøkere/ }).click();
+    await expect(page.getByTestId('stillings-kort').first()).toBeVisible();
+    expect(antallEndringer).toBe(1);
   });
 });
