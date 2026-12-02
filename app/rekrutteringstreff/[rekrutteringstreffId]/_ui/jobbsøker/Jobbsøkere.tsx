@@ -289,11 +289,14 @@ const JobbsøkereInnhold = () => {
               tillatte.length === inviterModalJobbsøkere.length
             );
           }}
-          onFjernJobbsøker={(personTreffId) =>
+          onFjernJobbsøker={(personTreffId) => {
+            setMasseutvalg((prev) =>
+              prev.filter((j) => j.personTreffId !== personTreffId),
+            );
             setInviterModalJobbsøkere((prev) =>
               prev.filter((j) => j.personTreffId !== personTreffId),
-            )
-          }
+            );
+          }}
         />
       )}
       {handling && (

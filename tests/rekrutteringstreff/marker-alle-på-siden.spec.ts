@@ -256,7 +256,18 @@ test.describe('Rekrutteringstreff – marker alle på siden', () => {
     ).toHaveCount(1);
     await expect(
       dialog.getByText('Testperson Eksempel01', { exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await expect(
+      dialog.getByRole('button', {
+        name: 'Disse jobbsøkerne blir ikke invitert',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      dialog.getByText('Er allerede invitert eller har deltatt.', {
+        exact: true,
+      }),
+    ).toBeVisible();
     const inviterKnapp = dialog.getByRole('button', {
       name: 'Inviter jobbsøkeren',
       exact: true,

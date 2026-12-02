@@ -1,9 +1,9 @@
 'use client';
 
 import { aktuellForTreffStatusTekst } from './AktuellForTreffStatusTag';
+import JobbsøkerModalUtvalg from './JobbsøkerModalUtvalg';
 import {
   type MassehandlingJobbsøker,
-  jobbsøkerNavn,
   kanUtføreMassehandling,
   oppdaterMasseutvalg,
   utelattBegrunnelse,
@@ -53,6 +53,10 @@ export default function JobbsøkerMassehandlingDialog({
   const tillatte = venter.filter((j) => kanUtføreMassehandling(handling, j));
   const harResultater = Object.keys(resultater).length > 0;
   const tittel = erSlett ? 'Slett markerte jobbsøkere' : 'Endre intern status';
+  const fjernJobbsøker = (id: string) => {
+    if (pågår.current) return;
+    setUtvalg((forrige) => forrige.filter((j) => j.personTreffId !== id));
+  };
 
   const utfør = async () => {
     if (
@@ -208,21 +212,33 @@ export default function JobbsøkerMassehandlingDialog({
                 </p>
               )}
             </div>
-            <ul className='space-y-2'>
-              {utvalg.map((j) => (
-                <li key={j.personTreffId}>
-                  <strong>{jobbsøkerNavn(j)}</strong>
-                  <p>
-                    {resultater[j.personTreffId] ??
-                      (kanUtføreMassehandling(handling, j)
-                        ? erSlett
-                          ? 'Kan slettes fra treffet.'
-                          : 'Kan få endret intern status.'
-                        : utelattBegrunnelse(j))}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <JobbsøkerModalUtvalg
+              tittel={
+                erSlett
+                  ? 'Disse jobbsøkerne blir slettet'
+                  : 'Disse jobbsøkerne får endret intern status'
+              }
+              jobbsøkere={utvalg.filter(
+                (j) =>
+                  vellykkede.includes(j.personTreffId) ||
+                  kanUtføreMassehandling(handling, j),
+              )}
+              onFjern={fjernJobbsøker}
+              disabled={loading}
+              erFullført={(j) => vellykkede.includes(j.personTreffId)}
+              beskrivelse={(j) => resultater[j.personTreffId]}
+            />
+            <JobbsøkerModalUtvalg
+              tittel='Disse jobbsøkerne blir utelatt'
+              jobbsøkere={utvalg.filter(
+                (j) =>
+                  !vellykkede.includes(j.personTreffId) &&
+                  !kanUtføreMassehandling(handling, j),
+              )}
+              onFjern={fjernJobbsøker}
+              disabled={loading}
+              beskrivelse={utelattBegrunnelse}
+            />
           </div>
         </Dialog.Body>
         <Dialog.Footer>

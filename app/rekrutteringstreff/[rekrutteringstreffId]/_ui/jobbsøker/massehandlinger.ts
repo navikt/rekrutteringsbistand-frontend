@@ -45,5 +45,5 @@ export const jobbsøkerNavn = (jobbsøker: ValgtJobbsøker) =>
 
 export const utelattBegrunnelse = (jobbsøker: MassehandlingJobbsøker) =>
   jobbsøker.tilgjengelig
-    ? 'Utelatt: er allerede invitert eller har deltatt.'
-    : 'Utelatt: er ikke lenger tilgjengelig på treffet.';
+    ? 'Er allerede invitert eller har deltatt.'
+    : 'Er ikke lenger tilgjengelig på treffet.';
