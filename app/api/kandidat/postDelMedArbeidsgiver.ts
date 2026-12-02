@@ -21,7 +21,6 @@ export const postDelMedArbeidsgiver = async (
 ): Promise<unknown> =>
   await postApi(delMedArbeidsgiverEndepunkt(props.kandidatlisteId), {
     epostMottakere: props.mailadresser,
-    epostTekst: '',
     kandidater: props.kandidatnummerListe,
     navKontor: props.navKontor,
   });
