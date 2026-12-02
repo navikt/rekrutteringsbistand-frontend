@@ -4,7 +4,10 @@ import { InviterInternalDto, InviterDialog } from './InviterDialog';
 import JobbsøkerHandlingsrad from './JobbsøkerHandlingsrad';
 import JobbsøkerListe from './JobbsøkerListe';
 import JobbsøkerMassehandlingDialog from './JobbsøkerMassehandlingDialog';
-import { useJobbsøkerValg } from './JobbsøkerValgContext';
+import {
+  useJobbsøkerValg,
+  useJobbsøkerValgStore,
+} from './JobbsøkerValgContext';
 import { kanBrukeMassehandlinger } from './erValgbarJobbsøker';
 import JobbsøkerFilterrad from './filter/JobbsøkerFilterrad';
 import { useJobbsøkerSøkContext } from './filter/JobbsøkerSøkContext';
@@ -33,7 +36,13 @@ import { skalViseVarselSjekk } from '@/app/rekrutteringstreff/_utils/FærreEnnTr
 import SWRLaster from '@/components/SWRLaster';
 import { RekbisError } from '@/util/rekbisError';
 import { Alert, Link } from '@navikt/ds-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useSWRConfig } from 'swr';
 
 const JOBBSØKER_POLLING_INTERVALL_MS = 3000;
@@ -94,11 +103,37 @@ const JobbsøkereInnhold = () => {
   const [masseutvalg, setMasseutvalg] = useState<MassehandlingJobbsøker[]>([]);
   const [forbereder, setForbereder] = useState<Massehandling | null>(null);
   const [handlingsfeil, setHandlingsfeil] = useState<string | null>(null);
-  const forberederRef = useRef(false);
+  const forberederRef = useRef<number | null>(null);
+  const forberedelseGenerasjon = useRef(0);
 
   const filterNøkkel = `${rekrutteringstreffId}|${søkState.fritekst}|${søkState.status.join(',')}|${søkState.aktuellForTreffStatus.join(',')}|${søkState.kontornummer.join(',')}|${søkState.aldersgruppe.join(',')}`;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const avsluttForberedelse = () => {
+      forberedelseGenerasjon.current++;
+      forberederRef.current = null;
+    };
+    const ugyldiggjør = () => {
+      avsluttForberedelse();
+      setForbereder(null);
+    };
+    ugyldiggjør();
     fjernAlleValg();
+    // Abonnementet fanger også avmarkering og ny markering mellom renderinger.
+    const avsluttAbonnement = useJobbsøkerValgStore.subscribe((ny, forrige) => {
+      const forrigeIder = new Set(
+        forrige.valgteJobbsøkere.map((j) => j.personTreffId),
+      );
+      if (
+        ny.valgteJobbsøkere.length !== forrigeIder.size ||
+        ny.valgteJobbsøkere.some((j) => !forrigeIder.has(j.personTreffId))
+      ) {
+        ugyldiggjør();
+      }
+    });
+    return () => {
+      avsluttAbonnement();
+      avsluttForberedelse();
+    };
   }, [filterNøkkel, fjernAlleValg]);
 
   useEffect(() => {
@@ -116,14 +151,20 @@ const JobbsøkereInnhold = () => {
   };
 
   const åpneHandling = async (nesteHandling: Massehandling) => {
-    if (forberederRef.current || !kanBrukeMassehandlinger(treff?.status))
+    if (
+      forberederRef.current !== null ||
+      valgteJobbsøkere.length === 0 ||
+      !kanBrukeMassehandlinger(treff?.status)
+    )
       return;
     if (
       nesteHandling === 'inviter' &&
       treff?.status !== RekrutteringstreffStatus.PUBLISERT
     )
       return;
-    forberederRef.current = true;
+    const generasjon = ++forberedelseGenerasjon.current;
+    forberederRef.current = generasjon;
+    const erAktuell = () => forberedelseGenerasjon.current === generasjon;
     setForbereder(nesteHandling);
     setHandlingsfeil(null);
     try {
@@ -131,7 +172,10 @@ const JobbsøkereInnhold = () => {
         rekrutteringstreffId,
         valgteJobbsøkere,
       );
-      if (!(await kontrollerTreff(nesteHandling))) {
+      if (!erAktuell()) return;
+      const kanUtføre = await kontrollerTreff(nesteHandling);
+      if (!erAktuell()) return;
+      if (!kanUtføre) {
         setHandlingsfeil(
           'Treffets status er endret. Handlingen kan ikke utføres.',
         );
@@ -149,12 +193,15 @@ const JobbsøkereInnhold = () => {
       }
     } catch (error) {
       RekbisError.ensure(error);
+      if (!erAktuell()) return;
       setHandlingsfeil(
         'Kunne ikke kontrollere de markerte jobbsøkerne. Prøv igjen.',
       );
     } finally {
-      forberederRef.current = false;
-      setForbereder(null);
+      if (erAktuell()) {
+        forberederRef.current = null;
+        setForbereder(null);
+      }
     }
   };
 

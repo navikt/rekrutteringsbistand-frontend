@@ -753,6 +753,262 @@ test('Inviter kontrollerer markerte på tidligere sider og etter de første 100'
   ).toBeVisible();
 });
 
+for (const avvik of ['endret total', 'annen side'] as const) {
+  test(`Utvalgskontroll avviser ${avvik} uten å utelate valgte personer`, async ({
+    page,
+  }) => {
+    const jobbsøkere = Array.from({ length: 101 }, (_, i) =>
+      lagJobbsøker(i + 1),
+    );
+    await mockSøk(page, jobbsøkere);
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await page
+      .getByRole('combobox', { name: 'Antall per side' })
+      .selectOption('100');
+    await page.getByRole('button', { name: 'Neste side' }).click();
+    await markerAlle(page);
+    let avvis = true;
+    await page.route(
+      '**/api/rekrutteringstreff/*/jobbsoker/sok',
+      async (route) => {
+        const body = route.request().postDataJSON();
+        if (avvis && body.antallPerSide === 100 && body.side === 2) {
+          await route.fulfill({
+            json: {
+              jobbsøkere: [],
+              totalt: avvik === 'endret total' ? 100 : 101,
+              side: avvik === 'annen side' ? 1 : 2,
+              antallSkjulte: 0,
+              antallSlettede: 0,
+              antallPerStatus: {},
+              antallPerAktuellForTreffStatus: {},
+              antallPerAldersgruppe: {},
+              antallPerKontor: {},
+            },
+          });
+        } else await route.fallback();
+      },
+    );
+    const åpne = page.getByRole('button', {
+      name: 'Endre intern status (1)',
+      exact: true,
+    });
+    await åpne.click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      'Kunne ikke kontrollere de markerte jobbsøkerne. Prøv igjen.',
+    );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: '1 markert', exact: true }),
+    ).toBeVisible();
+    avvis = false;
+    await åpne.click();
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByText('Testperson Eksempel101', { exact: true }),
+    ).toBeVisible();
+  });
+}
+
+for (const tilfelle of [
+  { handling: 'Inviter', endring: 'avmarkering' },
+  { handling: 'Slett', endring: 'filter' },
+  { handling: 'Endre intern status', endring: 'ABA' },
+] as const) {
+  test(`${tilfelle.handling}: ${tilfelle.endring} ugyldiggjør gammel forberedelse uten å frigjøre den nye`, async ({
+    page,
+  }) => {
+    await mockSøk(page, [lagJobbsøker(1), lagJobbsøker(2)]);
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    const første = page.getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel001, Testperson',
+      exact: true,
+    });
+    const andre = page.getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel002, Testperson',
+      exact: true,
+    });
+    await første.check();
+    const frigi: (() => void)[] = [];
+    await page.route(
+      '**/api/rekrutteringstreff/*/jobbsoker/sok',
+      async (route) => {
+        if (route.request().postDataJSON().antallPerSide === 100) {
+          await new Promise<void>((resolve) => frigi.push(resolve));
+        }
+        await route.fallback();
+      },
+    );
+    const åpne = page.getByRole('button', {
+      name: `${tilfelle.handling} (1)`,
+      exact: true,
+    });
+    await åpne.click();
+    await expect.poll(() => frigi.length).toBe(1);
+    if (tilfelle.endring === 'filter') {
+      await page.getByRole('searchbox').fill('Testperson');
+      await expect(
+        page.getByRole('button', { name: '1 markert', exact: true }),
+      ).toHaveCount(0);
+    } else await første.uncheck();
+    if (tilfelle.endring === 'ABA') await første.check();
+    else await andre.check();
+    await expect(åpne).toBeEnabled();
+    await åpne.click();
+    await expect.poll(() => frigi.length).toBe(2);
+    const gammelRespons = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/jobbsoker/sok') &&
+        response.request().postDataJSON().antallPerSide === 100,
+    );
+    frigi[0]();
+    await (await gammelRespons).finished();
+    // La responsen og Reacts oppdateringer behandles før den nyere kontrollen frigis.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: tilfelle.handling === 'Slett' ? 'Inviter (1)' : 'Slett (1)',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    frigi[1]();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const forventet =
+      tilfelle.endring === 'ABA'
+        ? 'Testperson Eksempel001'
+        : 'Testperson Eksempel002';
+    await expect(dialog.getByText(forventet, { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: /^Fjern Testperson/ }),
+    ).toHaveCount(1);
+  });
+}
+
+for (const endring of ['filter', 'unmount'] as const) {
+  test(`${endring} under treffkontrollen åpner ikke en gammel dialog`, async ({
+    page,
+  }) => {
+    await mockSøk(page, [lagJobbsøker(1)]);
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    let frigi = () => {};
+    const venter = new Promise<void>((resolve) => {
+      frigi = resolve;
+    });
+    let kontrollerer = false;
+    await page.route('**/api/rekrutteringstreff/publisert', async (route) => {
+      kontrollerer = true;
+      await venter;
+      await route.fallback();
+    });
+    const skrivekall: string[] = [];
+    page.on('request', (request) => {
+      if (
+        /\/jobbsoker\/(inviter|[^/]+\/(slett|aktuell-for-treff-status))$/.test(
+          request.url(),
+        )
+      )
+        skrivekall.push(request.url());
+    });
+    await page
+      .getByRole('button', { name: 'Endre intern status (1)', exact: true })
+      .click();
+    await expect.poll(() => kontrollerer).toBe(true);
+    if (endring === 'filter') {
+      await page.getByRole('searchbox').fill('Testperson');
+      await expect(
+        page.getByRole('button', { name: '1 markert', exact: true }),
+      ).toHaveCount(0);
+    } else {
+      await page.getByRole('tab', { name: 'Om treffet', exact: true }).click();
+      await page.getByRole('tab', { name: /^Jobbsøkere/ }).click();
+      await expect(page.getByRole('searchbox')).toBeVisible();
+    }
+    const respons = page.waitForResponse((response) =>
+      response.url().endsWith('/api/rekrutteringstreff/publisert'),
+    );
+    frigi();
+    await (await respons).finished();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: 'Endre intern status (0)',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    expect(skrivekall).toEqual([]);
+  });
+}
+
+test('Polling, sidebytte og sortering med samme valgte ID avbryter ikke forberedelsen', async ({
+  page,
+}) => {
+  const jobbsøkere = Array.from({ length: 26 }, (_, i) => lagJobbsøker(i + 1));
+  await mockSøk(page, jobbsøkere);
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await page
+    .getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel001, Testperson',
+      exact: true,
+    })
+    .check();
+  let frigi = () => {};
+  const venter = new Promise<void>((resolve) => {
+    frigi = resolve;
+  });
+  let kontrollerer = false;
+  await page.route(
+    '**/api/rekrutteringstreff/*/jobbsoker/sok',
+    async (route) => {
+      if (route.request().postDataJSON().antallPerSide === 100) {
+        kontrollerer = true;
+        await venter;
+      }
+      await route.fallback();
+    },
+  );
+  await page
+    .getByRole('button', { name: 'Endre intern status (1)', exact: true })
+    .click();
+  await expect.poll(() => kontrollerer).toBe(true);
+  jobbsøkere[0].aktuellForTreffStatus = AktuellForTreffStatus.KONTAKTET;
+  await expect(page.getByText('Kontaktet', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Neste side' }).click();
+  await expect(
+    page.getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel026, Testperson',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /^Navn/ }).click();
+  await expect(
+    page.getByRole('checkbox', {
+      name: 'Velg kandidat Eksempel001, Testperson',
+      exact: true,
+    }),
+  ).toBeVisible();
+  frigi();
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByText('Testperson Eksempel001', { exact: true }),
+  ).toBeVisible();
+});
+
 test('Statusendring stopper videre kall når tilgangen avvises', async ({
   page,
 }) => {
