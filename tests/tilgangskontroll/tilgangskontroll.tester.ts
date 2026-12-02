@@ -230,6 +230,24 @@ export const testTilgangskontroll = (rolle: Roller) => {
       }
     });
 
+    test('Etterregistrering – Jobbsøkere-fane kun for arbeidsgiverrettet', async ({
+      page,
+    }) => {
+      test.skip(MODIA, 'Modia har ikke tilgang til etterregistrering');
+      await gotoApp(page, '/etterregistrering/etterregistrering');
+      await expect(
+        page.getByRole('tab', { name: 'Om stillingen' }),
+      ).toBeVisible();
+
+      const jobbsøkereFane = page.getByRole('tab', { name: 'Jobbsøkere' });
+      if (ARBEIDSGIVERRETTET) {
+        await expect(jobbsøkereFane).toBeVisible();
+      }
+      if (JOBBSOKERRETTET) {
+        await expect(jobbsøkereFane).toBeHidden();
+      }
+    });
+
     test('Rekrutteringstreff – oversikt tilgjengelig', async ({ page }) => {
       await gotoApp(page, '/rekrutteringstreff');
 
