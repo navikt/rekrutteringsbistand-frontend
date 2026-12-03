@@ -55,12 +55,12 @@ export default function Sted() {
     <RedigerBoks tittel='Sted'>
       <BodyLong className='mb-2'>
         Oppgi hvor jobben skal foregå. Skriv inn en adresse eller én eller flere
-        kommuner, fylker eller land.
+        kommuner eller fylker.
       </BodyLong>
       {visFeilIngenAdresseValgt && (
         <ErrorMessage className='mt-2'>
-          Du må legge til minst én adresse eller én eller flere kommuner, fylker
-          eller land.
+          Du må legge til minst én adresse eller én eller flere kommuner eller
+          fylker.
         </ErrorMessage>
       )}
       {visAdresse && (
@@ -134,7 +134,7 @@ export default function Sted() {
             setVisLokasjonVelger(true);
           }}
         >
-          Legg til land, fylke eller kommune
+          Legg til fylke eller kommune
         </Button>
       </div>
     </RedigerBoks>

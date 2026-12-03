@@ -90,19 +90,19 @@ test.describe('Rediger etterregistrering', () => {
 });
 
 // ────────────────────────────────────────────────────────
-// 3. Sted – Norge er for vidt som sted
+// 3. Sted – land kan ikke velges
 // ────────────────────────────────────────────────────────
 test.describe('Sted i stillingsredigering', () => {
-  test('Norge kan ikke velges, men fylker kan fortsatt velges', async ({
+  test('Land kan ikke velges, men fylker kan fortsatt velges', async ({
     page,
   }) => {
     await gotoApp(page, '/stilling/minStilling/rediger');
 
     await page
-      .getByRole('button', { name: 'Legg til land, fylke eller kommune' })
+      .getByRole('button', { name: 'Legg til fylke eller kommune' })
       .click();
     const stedVelger = page.getByRole('combobox', {
-      description: 'Du kan velge flere kommuner, fylker eller land',
+      description: 'Du kan velge flere kommuner eller fylker',
     });
     await stedVelger.fill('nor');
 
