@@ -1,9 +1,17 @@
-import { getAPI, postApi, putApi, deleteApi } from '@/app/api/fetcher';
+import {
+  getAPI,
+  postApi,
+  postApiUtenRetry,
+  putApi,
+  deleteApi,
+} from '@/app/api/fetcher';
+import { inviterJobbsøkere } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/inviterJobbsøkere';
 import { opprettRekrutteringstreff } from '@/app/api/rekrutteringstreff/mutations';
 import { opprettNyStilling } from '@/app/api/stilling/ny-stilling/opprettNyStilling';
 import { oppdaterStilling } from '@/app/api/stilling/oppdater-stilling/oppdaterStilling';
 import { mockBaseStilling } from '@/app/api/stilling/rekrutteringsbistandstilling/[slug]/mocks/stillingMock';
 import { kopierStilling } from '@/app/api/stilling/rekrutteringsbistandstilling/kopier/[slug]/kopierStilling';
+import { RekbisError } from '@/util/rekbisError';
 import { expect, test } from '@playwright/test';
 import { ZodError } from 'zod';
 
@@ -19,11 +27,64 @@ test('bevarer tomme API-svar som tom streng', async () => {
   for (const kall of [
     () => getAPI('http://localhost/api/test'),
     () => postApi('http://localhost/api/test', {}),
+    () => postApiUtenRetry('http://localhost/api/test', {}),
     () => putApi('http://localhost/api/test', {}),
     () => deleteApi('http://localhost/api/test'),
   ]) {
     expect(await kall()).toBe('');
   }
+});
+
+test('batchinvitasjon forsøkes bare én gang ved transportfeil', async () => {
+  let forsøk = 0;
+  globalThis.fetch = async (url, options) => {
+    forsøk++;
+    expect(url).toBe('/api/rekrutteringstreff/test-treff/jobbsoker/inviter');
+    expect(options?.method).toBe('POST');
+    expect(options?.credentials).toBe('include');
+    expect(JSON.parse(String(options?.body))).toEqual({
+      personTreffIder: ['TEST-PERSON-1'],
+    });
+    throw new TypeError('Failed to fetch');
+  };
+  await expect(
+    inviterJobbsøkere('test-treff', ['TEST-PERSON-1']),
+  ).rejects.toBeInstanceOf(RekbisError);
+  expect(forsøk).toBe(1);
+});
+
+for (const [metode, kall] of [
+  ['GET', () => getAPI('http://localhost/api/test')],
+  ['POST', () => postApi('http://localhost/api/test', {})],
+  ['PUT', () => putApi('http://localhost/api/test', {})],
+  ['DELETE', () => deleteApi('http://localhost/api/test')],
+] as const) {
+  test(`${metode} beholder tre nettverksretry som standard`, async () => {
+    let forsøk = 0;
+    globalThis.fetch = async () => {
+      forsøk++;
+      throw new TypeError('Failed to fetch');
+    };
+    await expect(kall()).rejects.toBeInstanceOf(RekbisError);
+    expect(forsøk).toBe(4);
+  });
+}
+
+test('retryfri POST beholder HTTP-feil og sesjonsfeilmelding', async () => {
+  globalThis.fetch = async () =>
+    Response.json({ message: 'Testfeil' }, { status: 503 });
+  await expect(
+    postApiUtenRetry('http://localhost/api/test', {}),
+  ).rejects.toMatchObject({ statuskode: 503, message: 'Serverfeil' });
+  globalThis.fetch = async () => Response.json({}, { status: 401 });
+  await expect(
+    postApiUtenRetry('http://localhost/api/test', {}),
+  ).rejects.toMatchObject({ statuskode: 401, message: 'Ikke autorisert' });
+  globalThis.fetch = async () =>
+    Response.json({ kode: 'SESJON_UTLØPT' }, { status: 401 });
+  await expect(
+    postApiUtenRetry('http://localhost/api/test', {}),
+  ).rejects.toMatchObject({ statuskode: 401, message: 'Du er logget ut' });
 });
 
 test('returnerer JSON uendret fra den uvaliderte API-wrapperen', async () => {

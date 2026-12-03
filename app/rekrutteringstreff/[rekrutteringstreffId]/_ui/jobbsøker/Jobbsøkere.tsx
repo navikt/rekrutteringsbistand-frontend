@@ -105,6 +105,7 @@ const JobbsøkereInnhold = () => {
   const [handlingsfeil, setHandlingsfeil] = useState<string | null>(null);
   const forberederRef = useRef<number | null>(null);
   const forberedelseGenerasjon = useRef(0);
+  const usikreInvitasjoner = useRef(new Map<string, MassehandlingJobbsøker>());
 
   const filterNøkkel = `${rekrutteringstreffId}|${søkState.fritekst}|${søkState.status.join(',')}|${søkState.aktuellForTreffStatus.join(',')}|${søkState.kontornummer.join(',')}|${søkState.aldersgruppe.join(',')}`;
   useLayoutEffect(() => {
@@ -206,6 +207,7 @@ const JobbsøkereInnhold = () => {
   };
 
   const lukkInviterModal = () => {
+    usikreInvitasjoner.current.clear();
     setInviterÅpen(false);
     setInviterModalJobbsøkere([]);
   };
@@ -305,18 +307,43 @@ const JobbsøkereInnhold = () => {
           onClose={lukkInviterModal}
           inviterInternalDtoer={inviterModalJobbsøkere}
           onInvitasjonSendt={håndterInvitasjonSendt}
+          onUsikkertUtfall={(ider) => {
+            for (const j of masseutvalg) {
+              if (ider.includes(j.personTreffId)) {
+                usikreInvitasjoner.current.set(j.personTreffId, j);
+              }
+            }
+          }}
           kanInvitere={treff?.status === RekrutteringstreffStatus.PUBLISERT}
           utelatteJobbsøkere={masseutvalg.filter(
             (j) => !kanUtføreMassehandling('inviter', j),
           )}
           kontrollerUtvalg={async () => {
-            const oppdaterte = await oppdaterMasseutvalg(
+            const lokaleIder = new Set(
+              inviterModalJobbsøkere.map((j) => j.personTreffId),
+            );
+            const kontrollutvalg = new Map(usikreInvitasjoner.current);
+            for (const j of masseutvalg) {
+              if (lokaleIder.has(j.personTreffId)) {
+                kontrollutvalg.set(j.personTreffId, j);
+              }
+            }
+            const kontrollerte = await oppdaterMasseutvalg(
               rekrutteringstreffId,
-              masseutvalg.filter((j) =>
-                inviterModalJobbsøkere.some(
-                  (v) => v.personTreffId === j.personTreffId,
-                ),
-              ),
+              [...kontrollutvalg.values()],
+            );
+            for (const j of kontrollerte) {
+              if (
+                usikreInvitasjoner.current.has(j.personTreffId) &&
+                j.tilgjengelig &&
+                j.status === 'INVITERT'
+              ) {
+                fjernEn(j.personTreffId);
+                usikreInvitasjoner.current.delete(j.personTreffId);
+              }
+            }
+            const oppdaterte = kontrollerte.filter((j) =>
+              lokaleIder.has(j.personTreffId),
             );
             synkroniserValgte(oppdaterte.filter((j) => j.tilgjengelig));
             const tillatte = oppdaterte.filter((j) =>

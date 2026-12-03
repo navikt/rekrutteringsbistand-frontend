@@ -555,6 +555,28 @@ test('Utkast-eiere får markere og endre intern status, men ikke sende invitasjo
 }) => {
   const jobbsøkere = [lagJobbsøker(1)];
   await mockSøk(page, jobbsøkere);
+  const skrivekall: string[] = [];
+  await page.route(
+    '**/api/rekrutteringstreff/utkast/jobbsoker/*/aktuell-for-treff-status',
+    async (route) => {
+      expect(route.request().method()).toBe('PUT');
+      expect(route.request().postDataJSON()).toEqual({
+        aktuellForTreffStatus: 'AKTUELL',
+      });
+      jobbsøkere[0].aktuellForTreffStatus = AktuellForTreffStatus.AKTUELL;
+      skrivekall.push(route.request().method());
+      await route.fulfill({ json: {} });
+    },
+  );
+  await page.route(
+    '**/api/rekrutteringstreff/utkast/jobbsoker/*/slett',
+    async (route) => {
+      expect(route.request().method()).toBe('DELETE');
+      jobbsøkere[0].status = 'SLETTET';
+      skrivekall.push(route.request().method());
+      await route.fulfill({ status: 200, body: '' });
+    },
+  );
   await gotoApp(page, '/rekrutteringstreff/utkast');
   await expect(
     page.getByRole('heading', { name: 'Treffet er ikke publisert enda' }),
@@ -577,6 +599,127 @@ test('Utkast-eiere får markere og endre intern status, men ikke sende invitasjo
   await expect(
     page.getByText('Publiser treffet før du sender invitasjoner.'),
   ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Endre intern status (1)', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByRole('combobox', { name: 'Ny intern status' })
+    .selectOption('AKTUELL');
+  await dialog.getByRole('button', { name: 'Lagre intern status' }).click();
+  await expect(dialog).not.toBeVisible();
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Slett (1)', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: 'Slett 1 jobbsøker', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toBeVisible();
+  expect(skrivekall).toEqual(['PUT', 'DELETE']);
+});
+
+for (const handling of ['Inviter', 'Endre intern status', 'Slett']) {
+  test(`${handling} sender ingen skrivekall når treffet avlyses ved fersk kontroll`, async ({
+    page,
+  }) => {
+    await mockSøk(page, [lagJobbsøker(1)]);
+    let avlyst = false;
+    await page.route('**/api/rekrutteringstreff/publisert', async (route) => {
+      const respons = await route.fetch();
+      const treff = RekrutteringstreffBaseSchema.parse(await respons.json());
+      await route.fulfill({
+        json: { ...treff, status: avlyst ? 'AVLYST' : treff.status },
+      });
+    });
+    const skrivekall: string[] = [];
+    page.on('request', (request) => {
+      if (
+        /\/jobbsoker\/(inviter|[^/]+\/(slett|aktuell-for-treff-status))$/.test(
+          request.url(),
+        )
+      )
+        skrivekall.push(request.url());
+    });
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    await page
+      .getByRole('button', { name: `${handling} (1)`, exact: true })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    if (handling === 'Inviter') await dialog.getByRole('checkbox').check();
+    if (handling === 'Endre intern status')
+      await dialog
+        .getByRole('combobox', { name: 'Ny intern status' })
+        .selectOption('AKTUELL');
+    avlyst = true;
+    await dialog
+      .getByRole('button', {
+        name:
+          handling === 'Inviter'
+            ? 'Inviter jobbsøkeren'
+            : handling === 'Slett'
+              ? 'Slett 1 jobbsøker'
+              : 'Lagre intern status',
+        exact: true,
+      })
+      .click();
+    await expect(
+      dialog.getByText(
+        handling === 'Inviter'
+          ? 'Treffets status eller tilgangen er endret. Ingen invitasjoner ble sendt.'
+          : 'Treffets status eller tilgangen er endret. Ingen nye handlinger ble sendt.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    expect(skrivekall).toEqual([]);
+  });
+}
+
+test('Usikkert sletteresultat og senere søkefravær beholdes uavklart og markert', async ({
+  page,
+}) => {
+  const jobbsøkere = [lagJobbsøker(1)];
+  await mockSøk(page, jobbsøkere);
+  let antallSlettekall = 0;
+  await page.route('**/jobbsoker/*/slett', async (route) => {
+    antallSlettekall++;
+    jobbsøkere[0].status = 'SLETTET';
+    await route.fulfill({ status: 503, json: { feil: 'Ukjent resultat' } });
+  });
+  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+  await markerAlle(page);
+  await page.getByRole('button', { name: 'Slett (1)', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByRole('button', { name: 'Slett 1 jobbsøker', exact: true })
+    .click();
+  await expect(
+    dialog.getByText(
+      'Kunne ikke bekrefte resultatet. Kontroller status før du prøver igjen.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Prøv igjen for gjenstående' })
+    .click();
+  await expect(
+    dialog.getByText('Er ikke lenger tilgjengelig på treffet.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Slettet fra treffet.', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', {
+      name: '1 markert',
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toHaveCount(1);
+  expect(antallSlettekall).toBe(1);
 });
 
 for (const bredde of [1440, 900, 680]) {
@@ -1076,61 +1219,106 @@ test('Endret utvalg krever ny bekreftelse og sletting sender ikke inviterte', as
   expect(slettede).toEqual(['TEST-PERSON-2']);
 });
 
-test('Usikkert invitasjonsresultat krever statuskontroll og ny bekreftelse', async ({
-  page,
-}) => {
-  const jobbsøkere = [lagJobbsøker(1), lagJobbsøker(2), lagJobbsøker(3)];
-  await mockSøk(page, jobbsøkere);
-  const innsendte: string[][] = [];
-  let avvis = true;
-  await page.route('**/jobbsoker/inviter', async (route) => {
-    const body = route.request().postDataJSON() as {
-      personTreffIder: string[];
-    };
-    innsendte.push(body.personTreffIder);
-    if (avvis) {
-      jobbsøkere[0].status = 'INVITERT';
-      await route.fulfill({ status: 503, json: { feil: 'Ukjent resultat' } });
-    } else {
-      await route.fulfill({ json: {} });
+for (const fjernEtterForsøk of [false, true]) {
+  test(`Usikkert invitasjonsresultat avmarkerer bare bekreftet innsendte og krever ny bekreftelse (fjernet etter forsøk: ${fjernEtterForsøk})`, async ({
+    page,
+  }) => {
+    const jobbsøkere = [
+      lagJobbsøker(1),
+      lagJobbsøker(2),
+      lagJobbsøker(3),
+      lagJobbsøker(4, 'INVITERT'),
+    ];
+    await mockSøk(page, jobbsøkere);
+    const innsendte: string[][] = [];
+    let avvis = true;
+    await page.route('**/jobbsoker/inviter', async (route) => {
+      const body = route.request().postDataJSON() as {
+        personTreffIder: string[];
+      };
+      innsendte.push(body.personTreffIder);
+      if (avvis) {
+        jobbsøkere[0].status = 'INVITERT';
+        jobbsøkere[2].status = 'INVITERT';
+        if (fjernEtterForsøk) await route.abort('failed');
+        else
+          await route.fulfill({
+            status: 503,
+            json: { feil: 'Ukjent resultat' },
+          });
+      } else {
+        await route.fulfill({ json: {} });
+      }
+    });
+    await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
+    await markerAlle(page);
+    await page
+      .getByRole('button', { name: 'Inviter (3)', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByRole('button', {
+        name: 'Fjern Testperson Eksempel003',
+        exact: true,
+      })
+      .click();
+    await dialog.getByRole('checkbox').check();
+    await dialog
+      .getByRole('button', { name: 'Inviter 2 jobbsøkere', exact: true })
+      .click();
+    await expect(
+      dialog.getByText(/Kunne ikke bekrefte at alle invitasjonene ble sendt/),
+    ).toBeVisible();
+    expect(innsendte).toHaveLength(1);
+    if (fjernEtterForsøk) {
+      await dialog
+        .getByRole('button', {
+          name: 'Fjern Testperson Eksempel001',
+          exact: true,
+        })
+        .click();
+    }
+    const antallFørKontroll = innsendte.length;
+    avvis = false;
+    await dialog
+      .getByRole('button', { name: 'Kontroller status på nytt' })
+      .click();
+    await expect(
+      dialog.getByText(/Utvalget er kontrollert på nytt/),
+    ).toBeVisible();
+    expect(innsendte).toHaveLength(antallFørKontroll);
+    await expect(
+      page.getByRole('button', {
+        name: '3 markert',
+        exact: true,
+        includeHidden: true,
+      }),
+    ).toHaveCount(1);
+    const inviter = dialog.getByRole('button', {
+      name: 'Inviter jobbsøkeren',
+      exact: true,
+    });
+    await expect(inviter).toHaveAttribute('aria-disabled', 'true');
+    await dialog.getByRole('checkbox').check();
+    await inviter.click();
+    await expect(dialog).not.toBeVisible();
+    expect(innsendte).toEqual([
+      ['TEST-PERSON-1', 'TEST-PERSON-2'],
+      ['TEST-PERSON-2'],
+    ]);
+    await expect(
+      page.getByRole('button', { name: '2 markert', exact: true }),
+    ).toBeVisible();
+    for (const index of ['003', '004']) {
+      await expect(
+        page.getByRole('checkbox', {
+          name: `Velg kandidat Eksempel${index}, Testperson`,
+          exact: true,
+        }),
+      ).toBeChecked();
     }
   });
-  await gotoApp(page, '/rekrutteringstreff/publisert?visFane=jobbsøkere');
-  await markerAlle(page);
-  await page.getByRole('button', { name: 'Inviter (3)', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog
-    .getByRole('button', { name: 'Fjern Testperson Eksempel003', exact: true })
-    .click();
-  await dialog.getByRole('checkbox').check();
-  await dialog
-    .getByRole('button', { name: 'Inviter 2 jobbsøkere', exact: true })
-    .click();
-  await expect(
-    dialog.getByText(/Kunne ikke bekrefte at alle invitasjonene ble sendt/),
-  ).toBeVisible();
-  const antallFørKontroll = innsendte.length;
-  avvis = false;
-  await dialog
-    .getByRole('button', { name: 'Kontroller status på nytt' })
-    .click();
-  await expect(
-    dialog.getByText(/Utvalget er kontrollert på nytt/),
-  ).toBeVisible();
-  expect(innsendte).toHaveLength(antallFørKontroll);
-  const inviter = dialog.getByRole('button', {
-    name: 'Inviter jobbsøkeren',
-    exact: true,
-  });
-  await expect(inviter).toHaveAttribute('aria-disabled', 'true');
-  await dialog.getByRole('checkbox').check();
-  await inviter.click();
-  await expect(dialog).not.toBeVisible();
-  expect(innsendte).toEqual([
-    ['TEST-PERSON-1', 'TEST-PERSON-2'],
-    ['TEST-PERSON-2'],
-  ]);
-});
+}
 
 test('Dialogen hindrer dobbeltinnsending og lukking mens sletting pågår', async ({
   page,

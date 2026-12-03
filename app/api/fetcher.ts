@@ -7,6 +7,7 @@ import {
   hentEsFørsteKilde,
   hentEsKilder,
   type ApiFeilinfo,
+  type FetcherKonfigurasjon,
   type Nettverksfeilinfo,
   type ValideringsfeilInfo,
 } from '@navikt/toi-next-frontend/api';
@@ -47,7 +48,7 @@ const getErrorTitle = (statusCode: number, detaljer?: unknown): string => {
   }
 };
 
-const fetcher = createFetcher({
+const fetcherKonfigurasjon: FetcherKonfigurasjon = {
   standardvalg: { credentials: 'include' },
   timeoutMs: 30000,
   maxForsøk: 3,
@@ -95,6 +96,12 @@ const fetcher = createFetcher({
       },
       'Zod-validering feilet',
     ),
+};
+
+const fetcher = createFetcher(fetcherKonfigurasjon);
+const fetcherUtenRetry = createFetcher({
+  ...fetcherKonfigurasjon,
+  maxForsøk: 0,
 });
 
 const tilValg = (options?: fetchOptions) => ({
@@ -117,6 +124,13 @@ export const postApi = async (
   options?: fetchOptions,
 ): Promise<unknown> =>
   medTomStreng(await fetcher.post(url, body, tilValg(options)));
+
+export const postApiUtenRetry = async (
+  url: string,
+  body: object,
+  options?: fetchOptions,
+): Promise<unknown> =>
+  medTomStreng(await fetcherUtenRetry.post(url, body, tilValg(options)));
 
 export const putApi = async (
   url: string,

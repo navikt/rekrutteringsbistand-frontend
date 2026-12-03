@@ -39,6 +39,7 @@ export interface InviterModalProps {
   inviterInternalDtoer: InviterInternalDto[];
   onFjernJobbsøker: (personTreffId: string) => void;
   onInvitasjonSendt: () => void;
+  onUsikkertUtfall: (personTreffIder: string[]) => void;
   kanInvitere: boolean;
   utelatteJobbsøkere: MassehandlingJobbsøker[];
   kontrollerUtvalg: () => Promise<boolean>;
@@ -50,6 +51,7 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
   inviterInternalDtoer,
   onFjernJobbsøker,
   onInvitasjonSendt,
+  onUsikkertUtfall,
   kanInvitere,
   utelatteJobbsøkere,
   kontrollerUtvalg,
@@ -127,6 +129,7 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
         await inviterJobbsøkere(rekrutteringstreffId, personTreffIder);
       } catch (error) {
         RekbisError.ensure(error);
+        onUsikkertUtfall(personTreffIder);
         setBekreftet(false);
         setMåKontrollere(true);
         setFeilmelding(
