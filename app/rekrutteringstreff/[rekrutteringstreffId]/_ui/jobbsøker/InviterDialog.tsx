@@ -1,3 +1,5 @@
+import JobbsøkerModalUtvalg from './JobbsøkerModalUtvalg';
+import { MassehandlingJobbsøker, utelattBegrunnelse } from './massehandlinger';
 import {
   meldingsmalerForTreff,
   useHentRekrutteringstreffMeldingsmaler,
@@ -9,22 +11,20 @@ import { useRekrutteringstreffContext } from '@/app/rekrutteringstreff/_provider
 import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
 import { ariaDeaktivertPrimærknappKlasse } from '@/components/ui/ariaDeaktivertKnapp';
 import { RekbisError } from '@/util/rekbisError';
-import { NewspaperIcon, TableIcon, XMarkIcon } from '@navikt/aksel-icons';
+import { NewspaperIcon, TableIcon } from '@navikt/aksel-icons';
 import {
   BodyShort,
   Box,
   Button,
   Checkbox,
-  Detail,
   Dialog,
   Heading,
   HStack,
-  ReadMore,
   Tooltip,
   VStack,
 } from '@navikt/ds-react';
 import * as React from 'react';
-import { FC, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type InviterInternalDto = {
   personTreffId: string;
@@ -39,6 +39,9 @@ export interface InviterModalProps {
   inviterInternalDtoer: InviterInternalDto[];
   onFjernJobbsøker: (personTreffId: string) => void;
   onInvitasjonSendt: () => void;
+  kanInvitere: boolean;
+  utelatteJobbsøkere: MassehandlingJobbsøker[];
+  kontrollerUtvalg: () => Promise<boolean>;
 }
 
 export const InviterDialog: React.FC<InviterModalProps> = ({
@@ -47,6 +50,9 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
   inviterInternalDtoer,
   onFjernJobbsøker,
   onInvitasjonSendt,
+  kanInvitere,
+  utelatteJobbsøkere,
+  kontrollerUtvalg,
 }) => {
   const { rekrutteringstreffId } = useRekrutteringstreffContext();
   const { data: treff } = useRekrutteringstreff(rekrutteringstreffId);
@@ -59,6 +65,16 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
     ).invitert;
   const [isLoading, setIsLoading] = useState(false);
   const [bekreftet, setBekreftet] = useState(false);
+  const [feilmelding, setFeilmelding] = useState<string | null>(null);
+  const [måKontrollere, setMåKontrollere] = useState(false);
+  const pågår = useRef(false);
+  const aktiv = useRef(kanInvitere);
+  useEffect(() => {
+    aktiv.current = kanInvitere;
+    return () => {
+      aktiv.current = false;
+    };
+  }, [kanInvitere]);
   const antall = inviterInternalDtoer.length;
   const erFlereInvitert = antall > 1;
   const header =
@@ -66,49 +82,77 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
       ? 'Inviter jobbsøkeren til treff'
       : `Inviter ${antall} jobbsøkere til treff`;
 
-  const deaktivertBegrunnelse = !bekreftet
-    ? 'Du må bekrefte individuell vurdering før du kan invitere'
-    : null;
+  const deaktivertBegrunnelse = !kanInvitere
+    ? 'Invitasjoner kan bare sendes når treffet er publisert'
+    : antall === 0
+      ? 'Ingen av de markerte jobbsøkerne kan inviteres'
+      : !bekreftet && !måKontrollere
+        ? 'Du må bekrefte individuell vurdering før du kan invitere'
+        : null;
   const inviterDeaktivert = deaktivertBegrunnelse !== null || isLoading;
 
   const handleInviter = async () => {
-    if (inviterDeaktivert) return;
+    if (inviterDeaktivert || pågår.current) return;
+    pågår.current = true;
     setIsLoading(true);
+    setFeilmelding(null);
     const personTreffIder = inviterInternalDtoer.map((j) => j.personTreffId);
 
     try {
-      await inviterJobbsøkere(rekrutteringstreffId, personTreffIder);
+      let utvalgErUendret: boolean;
+      try {
+        utvalgErUendret = await kontrollerUtvalg();
+      } catch (error) {
+        RekbisError.ensure(error);
+        setFeilmelding(
+          'Kunne ikke kontrollere utvalget. Ingen invitasjoner ble sendt. Prøv igjen.',
+        );
+        return;
+      }
+      if (!aktiv.current) {
+        setFeilmelding(
+          'Treffets status eller tilgangen er endret. Ingen invitasjoner ble sendt.',
+        );
+        return;
+      }
+      if (måKontrollere || !utvalgErUendret) {
+        setMåKontrollere(false);
+        setBekreftet(false);
+        setFeilmelding(
+          'Utvalget er kontrollert på nytt. Kontroller jobbsøkerne og bekreft før du sender.',
+        );
+        return;
+      }
+      try {
+        await inviterJobbsøkere(rekrutteringstreffId, personTreffIder);
+      } catch (error) {
+        RekbisError.ensure(error);
+        setBekreftet(false);
+        setMåKontrollere(true);
+        setFeilmelding(
+          'Kunne ikke bekrefte at alle invitasjonene ble sendt. Kontroller status på nytt før du prøver igjen.',
+        );
+        return;
+      }
       setBekreftet(false);
       onInvitasjonSendt();
-    } catch (error) {
-      throw new RekbisError({
-        message: 'Feil ved invitasjon av jobbsøkere',
-        error: error,
-      });
     } finally {
+      pågår.current = false;
       setIsLoading(false);
     }
   };
 
   const håndterOpenChange = (nesteÅpen: boolean) => {
-    if (nesteÅpen || isLoading) return;
+    if (nesteÅpen || pågår.current) return;
     setBekreftet(false);
     onClose();
   };
 
-  const listeHeader = (
-    <HStack
-      className='border-border-subtle text-text-subtle border-b pb-2'
-      gap='space-16'
-    >
-      <Detail className='flex-1'>Navn og fødselsnummer</Detail>
-      {erFlereInvitert && (
-        <div style={{ width: '48px' }} className='shrink-0 text-right'>
-          <Detail>Fjern</Detail>
-        </div>
-      )}
-    </HStack>
-  );
+  const fjernJobbsøker = (id: string) => {
+    if (pågår.current) return;
+    setBekreftet(false);
+    onFjernJobbsøker(id);
+  };
 
   const inviterKnapp = (
     <Button
@@ -119,7 +163,11 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
       aria-disabled={deaktivertBegrunnelse !== null || undefined}
       className={ariaDeaktivertPrimærknappKlasse}
     >
-      {antall === 1 ? 'Inviter jobbsøkeren' : `Inviter ${antall} jobbsøkere`}
+      {måKontrollere
+        ? 'Kontroller status på nytt'
+        : antall === 1
+          ? 'Inviter jobbsøkeren'
+          : `Inviter ${antall} jobbsøkere`}
     </Button>
   );
 
@@ -136,36 +184,24 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
                 Sjekk at jobbsøker{erFlereInvitert ? 'ne' : 'en'} du har valgt
                 stemmer, og send dem en invitasjon i aktivitetsplanen.
               </BodyShort>
-              <div>
-                <ul className='mt-2 space-y-2'>
-                  {inviterInternalDtoer.length > 5 && (
-                    <ReadMore header='Disse jobbsøkerne blir invitert'>
-                      {listeHeader}
-                      {inviterInternalDtoer?.map((jobbsøker) => (
-                        <JobbsøkerVisning
-                          jobbsøker={jobbsøker}
-                          key={jobbsøker.personTreffId}
-                          erFlereInvitert={erFlereInvitert}
-                          onFjernJobbsøker={onFjernJobbsøker}
-                        />
-                      ))}
-                    </ReadMore>
-                  )}
-                  {inviterInternalDtoer.length <= 5 && (
-                    <>
-                      {listeHeader}
-                      {inviterInternalDtoer?.map((jobbsøker) => (
-                        <JobbsøkerVisning
-                          jobbsøker={jobbsøker}
-                          key={jobbsøker.personTreffId}
-                          erFlereInvitert={erFlereInvitert}
-                          onFjernJobbsøker={onFjernJobbsøker}
-                        />
-                      ))}
-                    </>
-                  )}
-                </ul>
-              </div>
+              <p>
+                {antall} av {antall + utelatteJobbsøkere.length} jobbsøkere i
+                utvalget kan inviteres.
+              </p>
+              {feilmelding && <p role='alert'>{feilmelding}</p>}
+              <JobbsøkerModalUtvalg
+                tittel='Disse jobbsøkerne blir invitert'
+                jobbsøkere={inviterInternalDtoer}
+                onFjern={fjernJobbsøker}
+                disabled={isLoading}
+              />
+              <JobbsøkerModalUtvalg
+                tittel='Disse jobbsøkerne blir ikke invitert'
+                jobbsøkere={utelatteJobbsøkere}
+                onFjern={fjernJobbsøker}
+                disabled={isLoading}
+                beskrivelse={utelattBegrunnelse}
+              />
               <Checkbox
                 checked={bekreftet}
                 onChange={(e) => setBekreftet(e.target.checked)}
@@ -233,42 +269,6 @@ export const InviterDialog: React.FC<InviterModalProps> = ({
         </Dialog.Footer>
       </Dialog.Popup>
     </Dialog>
-  );
-};
-
-interface JobbsøkerVisningProps {
-  jobbsøker: InviterInternalDto;
-  erFlereInvitert: boolean;
-  onFjernJobbsøker: (personTreffId: string) => void;
-}
-
-const JobbsøkerVisning: FC<JobbsøkerVisningProps> = ({
-  jobbsøker,
-  erFlereInvitert,
-  onFjernJobbsøker,
-}) => {
-  return (
-    <li key={jobbsøker.personTreffId}>
-      <HStack align='center' className='py-2' gap='space-16'>
-        <VStack gap='space-0' className='flex-1'>
-          <BodyShort>
-            {jobbsøker.fornavn} {jobbsøker.etternavn}
-          </BodyShort>
-          <BodyShort textColor='subtle'>{jobbsøker.fødselsnummer}</BodyShort>
-        </VStack>
-        {erFlereInvitert && (
-          <div className='flex w-12 shrink-0 justify-end'>
-            <Button
-              variant='tertiary'
-              size='small'
-              icon={<XMarkIcon aria-hidden />}
-              onClick={() => onFjernJobbsøker(jobbsøker.personTreffId)}
-              aria-label={`Fjern ${jobbsøker.fornavn} ${jobbsøker.etternavn}`}
-            />
-          </div>
-        )}
-      </HStack>
-    </li>
   );
 };
 

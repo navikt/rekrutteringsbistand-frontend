@@ -3,9 +3,20 @@
 import { InviterInternalDto, InviterDialog } from './InviterDialog';
 import JobbsøkerHandlingsrad from './JobbsøkerHandlingsrad';
 import JobbsøkerListe from './JobbsøkerListe';
-import { useJobbsøkerValg } from './JobbsøkerValgContext';
+import JobbsøkerMassehandlingDialog from './JobbsøkerMassehandlingDialog';
+import {
+  useJobbsøkerValg,
+  useJobbsøkerValgStore,
+} from './JobbsøkerValgContext';
+import { kanBrukeMassehandlinger } from './erValgbarJobbsøker';
 import JobbsøkerFilterrad from './filter/JobbsøkerFilterrad';
 import { useJobbsøkerSøkContext } from './filter/JobbsøkerSøkContext';
+import {
+  Massehandling,
+  MassehandlingJobbsøker,
+  kanUtføreMassehandling,
+  oppdaterMasseutvalg,
+} from './massehandlinger';
 import {
   JobbsøkerSøkResponsDTO,
   useJobbsøkerSøk,
@@ -16,12 +27,22 @@ import { useRekrutteringstreff } from '@/app/api/rekrutteringstreff/[...slug]/us
 import IngenJobbsøkereMelding from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/jobbsøker/IngenJobbsøkereMelding';
 import ForFåJobbsøkereVarselBanner from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/omTreffet/ForFåJobbsøkereVarselBanner';
 import { useRekrutteringstreffContext } from '@/app/rekrutteringstreff/_providers/RekrutteringstreffContext';
-import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
+import {
+  RekrutteringstreffKategori,
+  RekrutteringstreffStatus,
+} from '@/app/rekrutteringstreff/_types/constants';
 import { datostrengTilDato } from '@/app/rekrutteringstreff/_utils/DatoTidFormaterere';
 import { skalViseVarselSjekk } from '@/app/rekrutteringstreff/_utils/FærreEnnTreJaVarselSjekk';
 import SWRLaster from '@/components/SWRLaster';
+import { RekbisError } from '@/util/rekbisError';
 import { Alert, Link } from '@navikt/ds-react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useSWRConfig } from 'swr';
 
 const JOBBSØKER_POLLING_INTERVALL_MS = 3000;
@@ -33,7 +54,8 @@ const JobbsøkereInnhold = () => {
     JOBBSØKER_POLLING_INTERVALL_MS,
   );
   const søkState = useJobbsøkerSøkContext();
-  const { fjernAlleValg, synkroniserValgte } = useJobbsøkerValg();
+  const { valgteJobbsøkere, fjernEn, fjernAlleValg, synkroniserValgte } =
+    useJobbsøkerValg();
 
   const jobbsøkerHook = useJobbsøkerSøk(
     rekrutteringstreffId,
@@ -77,10 +99,41 @@ const JobbsøkereInnhold = () => {
   const [inviterModalJobbsøkere, setInviterModalJobbsøkere] = useState<
     InviterInternalDto[]
   >([]);
+  const [handling, setHandling] = useState<'status' | 'slett' | null>(null);
+  const [masseutvalg, setMasseutvalg] = useState<MassehandlingJobbsøker[]>([]);
+  const [forbereder, setForbereder] = useState<Massehandling | null>(null);
+  const [handlingsfeil, setHandlingsfeil] = useState<string | null>(null);
+  const forberederRef = useRef<number | null>(null);
+  const forberedelseGenerasjon = useRef(0);
 
-  const filterNøkkel = `${søkState.fritekst}|${søkState.status.join(',')}|${søkState.aktuellForTreffStatus.join(',')}|${søkState.kontornummer.join(',')}`;
-  useEffect(() => {
+  const filterNøkkel = `${rekrutteringstreffId}|${søkState.fritekst}|${søkState.status.join(',')}|${søkState.aktuellForTreffStatus.join(',')}|${søkState.kontornummer.join(',')}|${søkState.aldersgruppe.join(',')}`;
+  useLayoutEffect(() => {
+    const avsluttForberedelse = () => {
+      forberedelseGenerasjon.current++;
+      forberederRef.current = null;
+    };
+    const ugyldiggjør = () => {
+      avsluttForberedelse();
+      setForbereder(null);
+    };
+    ugyldiggjør();
     fjernAlleValg();
+    // Abonnementet fanger også avmarkering og ny markering mellom renderinger.
+    const avsluttAbonnement = useJobbsøkerValgStore.subscribe((ny, forrige) => {
+      const forrigeIder = new Set(
+        forrige.valgteJobbsøkere.map((j) => j.personTreffId),
+      );
+      if (
+        ny.valgteJobbsøkere.length !== forrigeIder.size ||
+        ny.valgteJobbsøkere.some((j) => !forrigeIder.has(j.personTreffId))
+      ) {
+        ugyldiggjør();
+      }
+    });
+    return () => {
+      avsluttAbonnement();
+      avsluttForberedelse();
+    };
   }, [filterNøkkel, fjernAlleValg]);
 
   useEffect(() => {
@@ -90,9 +143,66 @@ const JobbsøkereInnhold = () => {
     }
   }, [jobbsøkerHook.data?.side, søkState]);
 
-  const åpneInviterModal = (jobbsøkere: InviterInternalDto[]) => {
-    setInviterModalJobbsøkere(jobbsøkere);
-    setInviterÅpen(true);
+  const kontrollerTreff = async (handling: Massehandling) => {
+    const oppdatert = await oppdaterTreff();
+    return handling === 'inviter'
+      ? oppdatert?.status === RekrutteringstreffStatus.PUBLISERT
+      : kanBrukeMassehandlinger(oppdatert?.status);
+  };
+
+  const åpneHandling = async (nesteHandling: Massehandling) => {
+    if (
+      forberederRef.current !== null ||
+      valgteJobbsøkere.length === 0 ||
+      !kanBrukeMassehandlinger(treff?.status)
+    )
+      return;
+    if (
+      nesteHandling === 'inviter' &&
+      treff?.status !== RekrutteringstreffStatus.PUBLISERT
+    )
+      return;
+    const generasjon = ++forberedelseGenerasjon.current;
+    forberederRef.current = generasjon;
+    const erAktuell = () => forberedelseGenerasjon.current === generasjon;
+    setForbereder(nesteHandling);
+    setHandlingsfeil(null);
+    try {
+      const oppdaterte = await oppdaterMasseutvalg(
+        rekrutteringstreffId,
+        valgteJobbsøkere,
+      );
+      if (!erAktuell()) return;
+      const kanUtføre = await kontrollerTreff(nesteHandling);
+      if (!erAktuell()) return;
+      if (!kanUtføre) {
+        setHandlingsfeil(
+          'Treffets status er endret. Handlingen kan ikke utføres.',
+        );
+        return;
+      }
+      setMasseutvalg(oppdaterte);
+      synkroniserValgte(oppdaterte.filter((j) => j.tilgjengelig));
+      if (nesteHandling === 'inviter') {
+        setInviterModalJobbsøkere(
+          oppdaterte.filter((j) => kanUtføreMassehandling('inviter', j)),
+        );
+        setInviterÅpen(true);
+      } else {
+        setHandling(nesteHandling);
+      }
+    } catch (error) {
+      RekbisError.ensure(error);
+      if (!erAktuell()) return;
+      setHandlingsfeil(
+        'Kunne ikke kontrollere de markerte jobbsøkerne. Prøv igjen.',
+      );
+    } finally {
+      if (erAktuell()) {
+        forberederRef.current = null;
+        setForbereder(null);
+      }
+    }
   };
 
   const lukkInviterModal = () => {
@@ -100,10 +210,20 @@ const JobbsøkereInnhold = () => {
     setInviterModalJobbsøkere([]);
   };
 
+  const håndterFullførte = async (ider: string[], oppdaterCache = true) => {
+    ider.forEach(fjernEn);
+    if (oppdaterCache) await oppdaterJobbsøkere();
+  };
+
   const håndterInvitasjonSendt = () => {
+    const innsendteIder = inviterModalJobbsøkere.map((j) => j.personTreffId);
     lukkInviterModal();
-    fjernAlleValg();
-    void oppdaterJobbsøkere();
+    void håndterFullførte(innsendteIder).catch((error) => {
+      RekbisError.ensure(error);
+      setHandlingsfeil(
+        'Invitasjonene er sendt, men listen kunne ikke oppdateres. Last siden på nytt.',
+      );
+    });
   };
 
   const svarfristSomDato = datostrengTilDato(treff?.svarfrist);
@@ -137,6 +257,7 @@ const JobbsøkereInnhold = () => {
         antallPerAldersgruppe={jobbsøkerHook.data?.antallPerAldersgruppe}
         antallPerKontor={jobbsøkerHook.data?.antallPerKontor}
       />
+      {handlingsfeil && <p role='alert'>{handlingsfeil}</p>}
       <SWRLaster<[JobbsøkerSøkResponsDTO | null]> hooks={[jobbsøkerHook]}>
         {(data) => {
           if (!data) return null;
@@ -152,7 +273,8 @@ const JobbsøkereInnhold = () => {
                 antallSkjulte={antallSkjulte}
                 antallSlettede={antallSlettede}
                 treffStatus={treff?.status}
-                onÅpneInviter={åpneInviterModal}
+                onÅpneHandling={(h) => void åpneHandling(h)}
+                forbereder={forbereder}
               />
 
               {jobbsøkere.length > 0 && treff?.status ? (
@@ -177,17 +299,64 @@ const JobbsøkereInnhold = () => {
         }}
       </SWRLaster>
 
-      <InviterDialog
-        open={inviterÅpen}
-        onClose={lukkInviterModal}
-        inviterInternalDtoer={inviterModalJobbsøkere}
-        onInvitasjonSendt={håndterInvitasjonSendt}
-        onFjernJobbsøker={(personTreffId) =>
-          setInviterModalJobbsøkere((prev) =>
-            prev.filter((j) => j.personTreffId !== personTreffId),
-          )
-        }
-      />
+      {inviterÅpen && (
+        <InviterDialog
+          open={inviterÅpen}
+          onClose={lukkInviterModal}
+          inviterInternalDtoer={inviterModalJobbsøkere}
+          onInvitasjonSendt={håndterInvitasjonSendt}
+          kanInvitere={treff?.status === RekrutteringstreffStatus.PUBLISERT}
+          utelatteJobbsøkere={masseutvalg.filter(
+            (j) => !kanUtføreMassehandling('inviter', j),
+          )}
+          kontrollerUtvalg={async () => {
+            const oppdaterte = await oppdaterMasseutvalg(
+              rekrutteringstreffId,
+              masseutvalg.filter((j) =>
+                inviterModalJobbsøkere.some(
+                  (v) => v.personTreffId === j.personTreffId,
+                ),
+              ),
+            );
+            synkroniserValgte(oppdaterte.filter((j) => j.tilgjengelig));
+            const tillatte = oppdaterte.filter((j) =>
+              kanUtføreMassehandling('inviter', j),
+            );
+            setInviterModalJobbsøkere(tillatte);
+            setMasseutvalg((forrige) =>
+              forrige.map(
+                (j) =>
+                  oppdaterte.find(
+                    (ny) => ny.personTreffId === j.personTreffId,
+                  ) ?? j,
+              ),
+            );
+            return (
+              (await kontrollerTreff('inviter')) &&
+              tillatte.length === inviterModalJobbsøkere.length
+            );
+          }}
+          onFjernJobbsøker={(personTreffId) => {
+            setMasseutvalg((prev) =>
+              prev.filter((j) => j.personTreffId !== personTreffId),
+            );
+            setInviterModalJobbsøkere((prev) =>
+              prev.filter((j) => j.personTreffId !== personTreffId),
+            );
+          }}
+        />
+      )}
+      {handling && (
+        <JobbsøkerMassehandlingDialog
+          handling={handling}
+          treffId={rekrutteringstreffId}
+          jobbsøkere={masseutvalg}
+          kanUtføre={kanBrukeMassehandlinger(treff?.status)}
+          kontrollerTreff={() => kontrollerTreff(handling)}
+          onClose={() => setHandling(null)}
+          onFerdig={håndterFullførte}
+        />
+      )}
     </div>
   );
 };

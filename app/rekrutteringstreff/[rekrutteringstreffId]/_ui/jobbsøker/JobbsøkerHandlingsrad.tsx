@@ -1,10 +1,13 @@
 'use client';
 
-import { InviterInternalDto } from './InviterDialog';
 import { useJobbsøkerValg } from './JobbsøkerValgContext';
-import LeggTilJobbsøkerKnapp from './LeggTilJobbsøkerKnapp';
-import { erValgbarJobbsøker } from './erValgbarJobbsøker';
+import {
+  erValgbarJobbsøker,
+  kanBrukeMassehandlinger,
+  kanInviteresEllerSlettes,
+} from './erValgbarJobbsøker';
 import { useJobbsøkerSøkContext } from './filter/JobbsøkerSøkContext';
+import { Massehandling } from './massehandlinger';
 import { JobbsøkerSøkTreffDTO } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkerSøk';
 import { RekrutteringstreffStatusType } from '@/app/api/rekrutteringstreff/[...slug]/useRekrutteringstreff';
 import { RekrutteringstreffStatus } from '@/app/rekrutteringstreff/_types/constants';
@@ -20,7 +23,8 @@ interface Props {
   antallSkjulte: number;
   antallSlettede: number;
   treffStatus: RekrutteringstreffStatusType | undefined;
-  onÅpneInviter: (jobbsøkere: InviterInternalDto[]) => void;
+  onÅpneHandling: (handling: Massehandling) => void;
+  forbereder: Massehandling | null;
 }
 
 export default function JobbsøkerHandlingsrad({
@@ -30,7 +34,8 @@ export default function JobbsøkerHandlingsrad({
   antallSkjulte,
   antallSlettede,
   treffStatus,
-  onÅpneInviter,
+  onÅpneHandling,
+  forbereder,
 }: Props) {
   const { antallPerSide, setAntallPerSide, setSide } = useJobbsøkerSøkContext();
   const { valgteJobbsøkere, markerFlere, fjernAlleValg } = useJobbsøkerValg();
@@ -39,15 +44,17 @@ export default function JobbsøkerHandlingsrad({
   const tilAntall = totalt === 0 ? 0 : side * antallPerSide;
 
   const valgbareJobbsøkere = jobbsøkere.filter(erValgbarJobbsøker);
-  const valgteSomIkkeErInvitert = valgteJobbsøkere.filter(erValgbarJobbsøker);
+  const valgteSomIkkeErInvitert = valgteJobbsøkere.filter(
+    kanInviteresEllerSlettes,
+  );
 
   const erPublisert = treffStatus === RekrutteringstreffStatus.PUBLISERT;
-  const visInviterKnapper = erPublisert && jobbsøkere.length > 0;
+  const visMassehandlinger = kanBrukeMassehandlinger(treffStatus);
 
   return (
     <div className='flex flex-wrap items-center justify-between gap-2'>
       <Markeringsrad>
-        {erPublisert && (
+        {visMassehandlinger && (
           <MarkerAllePåSiden
             valgbareIder={valgbareJobbsøkere.map((j) => j.personTreffId)}
             markerteIder={valgteJobbsøkere.map((j) => j.personTreffId)}
@@ -55,15 +62,47 @@ export default function JobbsøkerHandlingsrad({
             onFjernAlle={fjernAlleValg}
           />
         )}
-        <LeggTilJobbsøkerKnapp størrelse={'small'} />
-        {visInviterKnapper && (
-          <Button
-            size='small'
-            disabled={valgteSomIkkeErInvitert.length === 0}
-            onClick={() => onÅpneInviter(valgteSomIkkeErInvitert)}
-          >
-            Inviter ({valgteSomIkkeErInvitert.length})
-          </Button>
+        {visMassehandlinger && (
+          <>
+            <Button
+              size='small'
+              disabled={
+                !erPublisert ||
+                valgteSomIkkeErInvitert.length === 0 ||
+                forbereder !== null
+              }
+              loading={forbereder === 'inviter'}
+              onClick={() => onÅpneHandling('inviter')}
+            >
+              Inviter ({valgteSomIkkeErInvitert.length})
+            </Button>
+            <Button
+              size='small'
+              variant='secondary'
+              disabled={valgteJobbsøkere.length === 0 || forbereder !== null}
+              loading={forbereder === 'status'}
+              onClick={() => onÅpneHandling('status')}
+            >
+              Endre intern status ({valgteJobbsøkere.length})
+            </Button>
+            <Button
+              size='small'
+              variant='secondary'
+              data-color='danger'
+              disabled={
+                valgteSomIkkeErInvitert.length === 0 || forbereder !== null
+              }
+              loading={forbereder === 'slett'}
+              onClick={() => onÅpneHandling('slett')}
+            >
+              Slett ({valgteSomIkkeErInvitert.length})
+            </Button>
+            {!erPublisert && (
+              <BodyShort size='small'>
+                Publiser treffet før du sender invitasjoner.
+              </BodyShort>
+            )}
+          </>
         )}
         <div className='flex gap-4 text-sm text-gray-400'>
           <span>

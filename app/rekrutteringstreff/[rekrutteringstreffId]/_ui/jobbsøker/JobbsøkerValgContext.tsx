@@ -5,7 +5,9 @@ import { erValgbarJobbsøker } from './erValgbarJobbsøker';
 import { JobbsøkerSøkTreffDTO } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkerSøk';
 import { create } from 'zustand';
 
-type ValgtJobbsøker = InviterInternalDto & Pick<JobbsøkerSøkTreffDTO, 'status'>;
+export type ValgtJobbsøker = InviterInternalDto &
+  Pick<JobbsøkerSøkTreffDTO, 'status' | 'aktuellForTreffStatus'>;
+type JobbsøkerForValg = Pick<JobbsøkerSøkTreffDTO, keyof ValgtJobbsøker>;
 
 interface JobbsøkerValgState {
   valgteJobbsøkere: ValgtJobbsøker[];
@@ -13,17 +15,16 @@ interface JobbsøkerValgState {
   markerFlere: (jobbsøkere: JobbsøkerSøkTreffDTO[]) => void;
   fjernEn: (personTreffId: string) => void;
   fjernAlleValg: () => void;
-  synkroniserValgte: (jobbsøkere: JobbsøkerSøkTreffDTO[]) => void;
+  synkroniserValgte: (jobbsøkere: JobbsøkerForValg[]) => void;
 }
 
-const tilValgtJobbsøker = (
-  jobbsøker: JobbsøkerSøkTreffDTO,
-): ValgtJobbsøker => ({
+const tilValgtJobbsøker = (jobbsøker: JobbsøkerForValg): ValgtJobbsøker => ({
   personTreffId: jobbsøker.personTreffId,
   fornavn: jobbsøker.fornavn ?? '',
   etternavn: jobbsøker.etternavn ?? '',
   fødselsnummer: jobbsøker.fødselsnummer,
   status: jobbsøker.status,
+  aktuellForTreffStatus: jobbsøker.aktuellForTreffStatus,
 });
 
 export const useJobbsøkerValgStore = create<JobbsøkerValgState>((set) => ({
@@ -44,7 +45,7 @@ export const useJobbsøkerValgStore = create<JobbsøkerValgState>((set) => ({
       const finnes = state.valgteJobbsøkere.some(
         (j) => j.personTreffId === dto.personTreffId,
       );
-      if (valgt) {
+      if (valgt && erValgbarJobbsøker(jobbsøker)) {
         return finnes
           ? state
           : { valgteJobbsøkere: [...state.valgteJobbsøkere, dto] };
