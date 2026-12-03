@@ -7,8 +7,9 @@ import {
   Alert,
   BodyShort,
   Button,
-  Checkbox,
   Popover,
+  Radio,
+  RadioGroup,
   Select,
   Textarea,
 } from '@navikt/ds-react';
@@ -39,7 +40,7 @@ const GiTilbakemelding = () => {
   const [openState, setOpenState] = useState(false);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [tekst, setTekst] = useState('');
-  const [sendMedIdent, setSendMedIdent] = useState(false);
+  const [sendMedIdent, setSendMedIdent] = useState<boolean | null>(null);
   const [status, setStatus] = useState<'idle' | 'sender' | 'sendt' | 'feil'>(
     'idle',
   );
@@ -58,13 +59,13 @@ const GiTilbakemelding = () => {
 
   const nullstill = () => {
     setTekst('');
-    setSendMedIdent(false);
+    setSendMedIdent(null);
     setStatus('idle');
     setKategori(detekterKategori(pathname));
   };
 
   const handleSend = async () => {
-    if (!tekst.trim()) return;
+    if (!tekst.trim() || sendMedIdent === null) return;
     setStatus('sender');
     try {
       await sendTilbakemelding({
@@ -144,13 +145,15 @@ const GiTilbakemelding = () => {
                       </option>
                     ))}
                   </Select>
-                  <Checkbox
+                  <RadioGroup
+                    legend='Velg hvordan du vil sende tilbakemeldingen'
                     size='small'
-                    checked={sendMedIdent}
-                    onChange={(e) => setSendMedIdent(e.target.checked)}
+                    value={sendMedIdent}
+                    onChange={setSendMedIdent}
                   >
-                    Send med Nav-ident
-                  </Checkbox>
+                    <Radio value={true}>Send med Nav-ident</Radio>
+                    <Radio value={false}>Send anonymt</Radio>
+                  </RadioGroup>
                   {sendMedIdent && (
                     <BodyShort size='small' className='text-text-subtle'>
                       Jeg samtykker til at jeg sender Nav-ident med
@@ -171,7 +174,7 @@ const GiTilbakemelding = () => {
                     <Button
                       size='small'
                       onClick={handleSend}
-                      disabled={!tekst.trim()}
+                      disabled={!tekst.trim() || sendMedIdent === null}
                       loading={status === 'sender'}
                     >
                       Send
