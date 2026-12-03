@@ -9,10 +9,13 @@ import Fanepanel from '@/components/layout/Fanepanel';
 import PanelHeader from '@/components/layout/PanelHeader';
 import SideInnhold from '@/components/layout/SideInnhold';
 import SideLayout from '@/components/layout/SideLayout';
+import { Roller } from '@/components/tilgangskontroll/roller';
+import { useApplikasjonContext } from '@/providers/ApplikasjonContext';
 import { Tabs } from '@navikt/ds-react';
 
 export default function VisFormidling() {
   const { erEier } = useStillingsContext();
+  const { harRolle } = useApplikasjonContext();
 
   return (
     <Tabs defaultValue='omStillingen'>
@@ -25,9 +28,10 @@ export default function VisFormidling() {
                   <Stillingsbanner />
                   <Tabs.List>
                     <Tabs.Tab value='omStillingen' label='Om stillingen' />
-                    {erEier && (
-                      <Tabs.Tab value='kandidater' label='Jobbsøkere' />
-                    )}
+                    {erEier &&
+                      harRolle([
+                        Roller.AD_GRUPPE_REKRUTTERINGSBISTAND_ARBEIDSGIVERRETTET,
+                      ]) && <Tabs.Tab value='kandidater' label='Jobbsøkere' />}
                   </Tabs.List>
                 </>
               }
@@ -40,11 +44,14 @@ export default function VisFormidling() {
           <Fanepanel value='omStillingen'>
             <OmStillingen />
           </Fanepanel>
-          {erEier && (
-            <Fanepanel value='kandidater'>
-              <FormidlingKandidater />
-            </Fanepanel>
-          )}
+          {erEier &&
+            harRolle([
+              Roller.AD_GRUPPE_REKRUTTERINGSBISTAND_ARBEIDSGIVERRETTET,
+            ]) && (
+              <Fanepanel value='kandidater'>
+                <FormidlingKandidater />
+              </Fanepanel>
+            )}
         </SideInnhold>
       </SideLayout>
     </Tabs>

@@ -16,7 +16,7 @@ jobs:
       dev2-vars-path: '.nais/dev2-gcp.json'
       prod-vars-path: '.nais/prod-gcp.json'
       deploy-dev-branch: 'ikke-tillat-norge-som-sted'
-      deploy-dev2-branch: 'fjern-eposttekst'
+      deploy-dev2-branch: 'fjern_jobbsokerfane_etterregistrering_jobbsokerrettet'
     secrets: inherit
     permissions:
       actions: write
