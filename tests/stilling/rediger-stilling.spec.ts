@@ -88,3 +88,81 @@ test.describe('Rediger etterregistrering', () => {
     await expect(page.getByRole('button', { name: 'Avbryt' })).toBeHidden();
   });
 });
+
+// ────────────────────────────────────────────────────────
+// 3. Sted – Norge er for vidt som sted
+// ────────────────────────────────────────────────────────
+test.describe('Sted i stillingsredigering', () => {
+  test('Norge kan ikke velges, men fylker kan fortsatt velges', async ({
+    page,
+  }) => {
+    await gotoApp(page, '/stilling/minStilling/rediger');
+
+    await page
+      .getByRole('button', { name: 'Legg til land, fylke eller kommune' })
+      .click();
+    const stedVelger = page.getByRole('combobox', {
+      description: 'Du kan velge flere kommuner, fylker eller land',
+    });
+    await stedVelger.fill('nor');
+
+    await expect(
+      page.getByRole('option', { name: 'Nordland (fylke)' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('option', { name: 'Norge (land)' }),
+    ).toHaveCount(0);
+
+    await page.getByRole('option', { name: 'Nordland (fylke)' }).click();
+    await expect(
+      page.getByRole('button', { name: /Nordland \(fylke\)/ }),
+    ).toBeVisible();
+  });
+
+  test('Eksisterende Norge vises og kan fjernes uten å fjerne kommunen', async ({
+    page,
+  }) => {
+    // Kommunen har også land Norge, men skal ikke fjernes sammen med Norge
+    await page.route(
+      '**/api/stilling/rekrutteringsbistandstilling/minStilling',
+      async (route) => {
+        const respons = await route.fetch();
+        const data = await respons.json();
+        data.stilling.locationList = [
+          ...data.stilling.locationList,
+          {
+            address: null,
+            postalCode: null,
+            city: null,
+            county: 'OSLO',
+            municipal: 'OSLO',
+            municipalCode: '0301',
+            country: 'NORGE',
+          },
+          {
+            address: null,
+            postalCode: null,
+            city: null,
+            county: null,
+            municipal: null,
+            municipalCode: null,
+            country: 'NORGE',
+          },
+        ];
+        await route.fulfill({ response: respons, json: data });
+      },
+    );
+
+    await gotoApp(page, '/stilling/minStilling/rediger');
+
+    const norgeChip = page.getByRole('button', { name: /Norge \(land\)/ });
+    await expect(norgeChip).toBeVisible();
+
+    await norgeChip.click();
+
+    await expect(norgeChip).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /Oslo \(kommune\)/ }),
+    ).toBeVisible();
+  });
+});

@@ -52,6 +52,8 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
         .filter(
           (g) =>
             g.type === GeografiType.LAND &&
+            // Norge er for vidt som sted
+            g.navn.toLowerCase() !== 'norge' &&
             g.navn.toLowerCase().includes(lower),
         )
         .map((l) => format(l.navn, 'land')),
@@ -84,8 +86,12 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
           v.municipal === lokasjon.lokasjon.kommune;
         const isCounty =
           lokasjon?.lokasjon.fylke && v.county === lokasjon.lokasjon.fylke;
+        // Kommuner og fylker har også land satt, så de må ikke matche et land
         const isCountry =
-          lokasjon?.lokasjon.land && v.country === lokasjon.lokasjon.land;
+          !!lokasjon?.lokasjon.land &&
+          !v.municipal &&
+          !v.county &&
+          v.country?.toLowerCase() === lokasjon.lokasjon.land.toLowerCase();
 
         if (type.toLowerCase() === 'kommune') return isMunicipal;
         if (type.toLowerCase() === 'fylke') return isCounty;
