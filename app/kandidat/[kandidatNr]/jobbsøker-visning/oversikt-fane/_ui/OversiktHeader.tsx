@@ -12,7 +12,6 @@ import {
 } from '@navikt/aksel-icons';
 import { CopyButton, Heading } from '@navikt/ds-react';
 import { differenceInYears } from 'date-fns';
-import * as React from 'react';
 
 export default function OversiktHeader() {
   const { kandidatData } = useJobbsøkerContext();
