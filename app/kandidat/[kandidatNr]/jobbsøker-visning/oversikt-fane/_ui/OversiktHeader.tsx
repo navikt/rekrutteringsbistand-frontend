@@ -31,7 +31,7 @@ export default function OversiktHeader() {
           <CopyButton
             copyText={`${kandidatData.fodselsnummer}`}
             text={`f.nr. ${kandidatData.fodselsnummer}`}
-            activeText='Kopierte fødselsnummer'
+            activeText='Fødselsnummer kopiert!'
             iconPosition={'right'}
             className='text-ax-text-neutral-subtle px-2 py-1 text-left [&_span]:font-normal'
           />
