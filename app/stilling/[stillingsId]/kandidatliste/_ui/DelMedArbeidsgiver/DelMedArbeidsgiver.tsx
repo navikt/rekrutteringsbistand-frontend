@@ -9,17 +9,25 @@ import { useUmami } from '@/providers/UmamiContext';
 import { UmamiEvent } from '@/util/umamiEvents';
 import { validerEpost } from '@/util/validerEpost';
 import { TasklistSendIcon } from '@navikt/aksel-icons';
-import {
-  Accordion,
-  Alert,
-  BodyLong,
-  Button,
-  Dialog,
-  Table,
-  UNSAFE_Combobox,
-} from '@navikt/ds-react';
+import { Accordion, Alert, BodyLong, Button, Dialog, Table, UNSAFE_Combobox } from '@navikt/ds-react';
 import { logger } from '@navikt/next-logger';
 import { type FC, useRef, useState } from 'react';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export interface DelMedArbeidsgiverProps {
   markerteKandidater: KandidatVisningProps[];
@@ -130,8 +138,9 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
                 <BodyLong>
                   {harSvartJa.length === 0
                     ? 'Kandidaten(e) '
-                    : `${markerteKandidater.length - harSvartJa.length} av kandidatene har `}
-                  har ikke svart eller svart nei på om CV-en kan deles.
+                    : `${markerteKandidater.length - harSvartJa.length} av kandidatene `}
+                  kan ikke deles med arbeidsgiver. Har enten ikke svart, svart
+                  nei, trukket samtykket eller samtykket har utløpt.
                 </BodyLong>
               </Alert>
             )}
