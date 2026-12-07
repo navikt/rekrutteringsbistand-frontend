@@ -9,25 +9,17 @@ import { useUmami } from '@/providers/UmamiContext';
 import { UmamiEvent } from '@/util/umamiEvents';
 import { validerEpost } from '@/util/validerEpost';
 import { TasklistSendIcon } from '@navikt/aksel-icons';
-import { Accordion, Alert, BodyLong, Button, Dialog, Table, UNSAFE_Combobox } from '@navikt/ds-react';
+import {
+  Accordion,
+  Alert,
+  BodyLong,
+  Button,
+  Dialog,
+  Table,
+  UNSAFE_Combobox,
+} from '@navikt/ds-react';
 import { logger } from '@navikt/next-logger';
 import { type FC, useRef, useState } from 'react';
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 export interface DelMedArbeidsgiverProps {
   markerteKandidater: KandidatVisningProps[];
@@ -57,6 +49,8 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
 
   const harSvartJa = CVKandidaterSvartJa(markerteKandidater);
   const alleHarSvartJa = harSvartJa.length === markerteKandidater.length;
+  const antallKanIkkeDeles = markerteKandidater.length - harSvartJa.length;
+  const entallKanIkkeDeles = antallKanIkkeDeles === 1;
 
   const onDelMedArbeidsgiver = async (kandidatnummerListe: string[]) => {
     if (delingPågårRef.current) return;
@@ -137,10 +131,12 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
               <Alert variant='warning' size='small' className='mb-4'>
                 <BodyLong>
                   {harSvartJa.length === 0
-                    ? 'Kandidaten(e) '
-                    : `${markerteKandidater.length - harSvartJa.length} av kandidatene `}
-                  kan ikke deles med arbeidsgiver. Har enten ikke svart, svart
-                  nei, trukket samtykket eller samtykket har utløpt.
+                    ? `${entallKanIkkeDeles ? 'Kandidaten' : 'Kandidatene'} `
+                    : `${antallKanIkkeDeles} av kandidatene `}
+                  kan ikke deles med arbeidsgiver. Årsaken er at{' '}
+                  {entallKanIkkeDeles ? 'kandidaten' : 'kandidatene'} enten ikke
+                  har svart, har svart nei, har trukket samtykket eller at
+                  samtykket har utløpt.
                 </BodyLong>
               </Alert>
             )}
