@@ -19,7 +19,7 @@ interface Props {
   romplaner: Romplan[];
   arbeidsgiverplaner: Arbeidsgiverplan[];
   rom: RomDTO[];
-  initialerForJobbsøker: (personTreffId: string) => string;
+  navnForJobbsøker: (personTreffId: string) => string;
   navnForArbeidsgiver: (arbeidsgiverTreffId: string | null) => string;
   onLukk: () => void;
 }
@@ -30,7 +30,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
   romplaner,
   arbeidsgiverplaner,
   rom,
-  initialerForJobbsøker,
+  navnForJobbsøker,
   navnForArbeidsgiver,
   onLukk,
 }) => {
@@ -71,7 +71,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
                   <VStack as='ul' gap='space-2' marginBlock='space-0 space-16'>
                     {jobbsøkereIRommet.map((personTreffId) => (
                       <BodyShort as='li' key={personTreffId}>
-                        {initialerForJobbsøker(personTreffId)}
+                        {navnForJobbsøker(personTreffId)}
                       </BodyShort>
                     ))}
                   </VStack>
