@@ -12,6 +12,7 @@ import {
   lagArbeidsgiverRotasjon,
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
+  sorterEtterDeltakernummer,
   tildelDeltakernummer,
   toggleOppmøte,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
@@ -257,7 +258,7 @@ export const oppmøteMSWHandler = putMock(
     const personTreffId = body.personTreffId;
     if (!personTreffId) return HttpResponse.json(treffgjennomføring);
 
-    const oppmøte =
+    const oppmøteUsortert =
       typeof body.møtt === 'boolean'
         ? body.møtt
           ? Array.from(new Set([...treffgjennomføring.oppmøte, personTreffId]))
@@ -268,7 +269,10 @@ export const oppmøteMSWHandler = putMock(
       treffgjennomføring,
       personTreffId,
     );
-    if (!oppmøte.includes(personTreffId) && harRegistreringer(registreringer)) {
+    if (
+      !oppmøteUsortert.includes(personTreffId) &&
+      harRegistreringer(registreringer)
+    ) {
       return feilrespons(
         'Jobbsøkeren har registreringer og oppmøtet kan derfor ikke fjernes.',
         409,
@@ -276,26 +280,31 @@ export const oppmøteMSWHandler = putMock(
       );
     }
 
+    const deltakernummer = !oppmøteUsortert.includes(personTreffId)
+      ? frigiDeltakernummer(treffgjennomføring.deltakernummer, personTreffId)
+      : erWorkOp(treffId)
+        ? tildelDeltakernummer(treffgjennomføring.deltakernummer, personTreffId)
+        : treffgjennomføring.deltakernummer;
+    // Backend leser oppmøte og romlister sortert etter deltakernummer.
+    const oppmøte = sorterEtterDeltakernummer(oppmøteUsortert, deltakernummer);
     const rom =
       treffgjennomføring.rom.length > 0
-        ? oppdaterRomEtterOppmøte(treffgjennomføring.rom, oppmøte)
+        ? oppdaterRomEtterOppmøte(treffgjennomføring.rom, oppmøte).map(
+            (rommet) => ({
+              ...rommet,
+              jobbsøkere: sorterEtterDeltakernummer(
+                rommet.jobbsøkere,
+                deltakernummer,
+              ),
+            }),
+          )
         : treffgjennomføring.rom;
 
     return HttpResponse.json(
       lagre(request, treffId, {
         ...treffgjennomføring,
         oppmøte,
-        deltakernummer: !oppmøte.includes(personTreffId)
-          ? frigiDeltakernummer(
-              treffgjennomføring.deltakernummer,
-              personTreffId,
-            )
-          : erWorkOp(treffId)
-            ? tildelDeltakernummer(
-                treffgjennomføring.deltakernummer,
-                personTreffId,
-              )
-            : treffgjennomføring.deltakernummer,
+        deltakernummer,
         rom,
       }),
     );

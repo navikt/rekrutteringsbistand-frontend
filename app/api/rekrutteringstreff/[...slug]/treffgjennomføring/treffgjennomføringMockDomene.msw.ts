@@ -15,6 +15,7 @@
  * | toggleOppmøte             | jobbsoker/oppmøte/OppmøteService               |
  * | tildelDeltakernummer      | jobbsoker/oppmøte/OppmøteRepository            |
  * | frigiDeltakernummer       | jobbsoker/oppmøte/OppmøteRepository            |
+ * | sorterEtterDeltakernummer | ORDER BY i Oppmøte- og MøteplanRepository     |
  * | lagRegistreringshint      | treffgjennomføring/Registreringer.lagHint      |
  */
 import type { Treffgjennomføringsregistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
@@ -25,6 +26,7 @@ import type {
   RomDTO,
   TreffgjennomføringDTO,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { sammenlignDeltakernummer } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
 
 /** Ryddehintet i 409-svarene. Skjermbildene viser egne tekster. */
 export const lagRegistreringshint = (
@@ -210,3 +212,20 @@ export const frigiDeltakernummer = (
   personTreffId: string,
 ): DeltakernummerDTO[] =>
   deltakernummer.filter((rad) => rad.personTreffId !== personTreffId);
+
+/**
+ * Sorterer jobbsøkere etter deltakernummer, slik backend gjør ved lesing.
+ * De uten nummer kommer sist i uendret rekkefølge (stabil sortering), så
+ * rekkefølgen i treff uten numre ikke endres.
+ */
+export const sorterEtterDeltakernummer = (
+  personTreffIder: string[],
+  deltakernummer: DeltakernummerDTO[],
+): string[] => {
+  const oppslag = new Map(
+    deltakernummer.map((rad) => [rad.personTreffId, rad.deltakernummer]),
+  );
+  return [...personTreffIder].sort((a, b) =>
+    sammenlignDeltakernummer(oppslag.get(a), oppslag.get(b)),
+  );
+};

@@ -250,6 +250,26 @@ test('fjernet oppmøte frigjør deltakernummeret, og andre beholder sine', async
   });
 });
 
+test('gjenbrukt deltakernummer sorteres inn i oppmøtet og rommet', async () => {
+  lagre({
+    oppmøte: ['mock-js-001', 'mock-js-003'],
+    deltakernummer: [
+      { personTreffId: 'mock-js-001', deltakernummer: 1 },
+      { personTreffId: 'mock-js-003', deltakernummer: 3 },
+    ],
+    rom: [{ romnummer: 1, jobbsøkere: ['mock-js-001', 'mock-js-003'] }],
+  });
+  expect((await endreOppmøte('mock-js-002', true)).status).toBe(200);
+  const etter = await hent();
+  const iNummerrekkefølge = ['mock-js-001', 'mock-js-002', 'mock-js-003'];
+  expect(etter.deltakernummer).toContainEqual({
+    personTreffId: 'mock-js-002',
+    deltakernummer: 2,
+  });
+  expect(etter.oppmøte).toEqual(iNummerrekkefølge);
+  expect(etter.rom).toEqual([{ romnummer: 1, jobbsøkere: iNummerrekkefølge }]);
+});
+
 test('jobbsøker som allerede har deltakernummer, beholder det', async () => {
   const før = lagre({
     oppmøte: [personTreffId],
