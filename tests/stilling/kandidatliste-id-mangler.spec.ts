@@ -9,7 +9,16 @@ async function mockKandidatlisteinfoMangler(page: Page) {
   await page.route(
     '**/api/kandidat/veileder/stilling/*/kandidatlisteinfo',
     (route) =>
-      route.fulfill({ status: 404, json: { message: 'Fant ikke liste' } }),
+      route.fulfill({
+        status: 404,
+        json: {
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          detail: 'Not Found',
+          feil: 'Fant ikke liste',
+        },
+      }),
   );
 }
 

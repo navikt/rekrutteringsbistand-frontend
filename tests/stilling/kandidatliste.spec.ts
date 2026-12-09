@@ -216,7 +216,12 @@ test.describe('Del CV med arbeidsgiver', () => {
       route.fulfill({
         status: 500,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Noe gikk galt' }),
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Internal Server Error',
+          status: 500,
+          detail: 'Internal Server Error',
+        }),
       }),
     );
 
@@ -239,43 +244,30 @@ test.describe('Del CV med arbeidsgiver', () => {
     await expect(dialog).toBeHidden();
   });
 
-  for (const { format, body } of [
-    {
-      format: 'ProblemDetails med feil',
-      body: {
-        type: 'about:blank',
-        title: 'Bad Request',
+  test('Viser feilmeldingen fra kandidat-api', async ({ page }) => {
+    await page.route(DEL_CV_ENDEPUNKT, (route) =>
+      route.fulfill({
         status: 400,
-        detail: 'Bad Request',
-        feil: 'Kandidaten er allerede delt',
-      },
-    },
-    {
-      format: 'gammelt format med message',
-      body: { message: 'Kandidaten er allerede delt' },
-    },
-  ]) {
-    test(`Viser feilmeldingen fra kandidat-api ved ${format}`, async ({
-      page,
-    }) => {
-      await page.route(DEL_CV_ENDEPUNKT, (route) =>
-        route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Bad Request',
           status: 400,
-          contentType: 'application/json',
-          body: JSON.stringify(body),
+          detail: 'Bad Request',
+          feil: 'Kandidaten er allerede delt',
         }),
-      );
+      }),
+    );
 
-      const dialog = await åpneDialog(page);
-      await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
+    const dialog = await åpneDialog(page);
+    await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
 
-      await expect(
-        dialog.getByText(
-          'Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «Kandidaten er allerede delt».',
-        ),
-      ).toBeVisible({ timeout: 15000 });
-    });
-  }
+    await expect(
+      dialog.getByText(
+        'Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «Kandidaten er allerede delt».',
+      ),
+    ).toBeVisible({ timeout: 15000 });
+  });
 
   test('Dialogen kan ikke lukkes mens deling pågår', async ({ page }) => {
     let fullfør!: () => void;
