@@ -15,8 +15,8 @@ jobs:
       dev-vars-path: '.nais/dev-gcp.json'
       dev2-vars-path: '.nais/dev2-gcp.json'
       prod-vars-path: '.nais/prod-gcp.json'
-      deploy-dev-branch: 'kopier-fnr'
-      deploy-dev2-branch: 'kandidat-api-feil-felt'
+      deploy-dev-branch: 'mer-navn-pa-utskrift'
+      deploy-dev2-branch: 'workop-utskrift-antall'
     secrets: inherit
     permissions:
       actions: write

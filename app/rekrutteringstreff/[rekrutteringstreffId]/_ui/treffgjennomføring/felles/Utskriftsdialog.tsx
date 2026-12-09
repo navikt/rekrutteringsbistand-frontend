@@ -64,7 +64,8 @@ export const Utskriftsseksjon: FC<{
   headingId: string;
   tittel: string;
   children: ReactNode;
-}> = ({ headingId, tittel, children }) => (
+  tittelSpacing?: boolean;
+}> = ({ headingId, tittel, children, tittelSpacing }) => (
   <Box
     as='section'
     aria-labelledby={headingId}
@@ -75,7 +76,12 @@ export const Utskriftsseksjon: FC<{
     marginBlock='space-0 space-16'
     className='break-inside-avoid last:break-after-auto print:break-after-page'
   >
-    <Heading id={headingId} level='2' size='medium' spacing>
+    <Heading
+      id={headingId}
+      level='2'
+      size='medium'
+      spacing={tittelSpacing ?? true}
+    >
       {tittel}
     </Heading>
     {children}

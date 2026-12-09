@@ -76,7 +76,7 @@ test('skriver ut arbeidsgivernes tidsplan uten jobbsøkernavn eller venting på 
   expect(tekst).not.toMatch(/Etternavn\d|Marius|Emilie/);
 });
 
-test('skriver ut romplanen med deltakernummer og initialer, ikke fulle navn', async ({
+test('skriver ut romplanen med deltakernummer og fullt navn', async ({
   page,
 }) => {
   const hentUtskrift = await fangUtskrift(page);
@@ -87,11 +87,10 @@ test('skriver ut romplanen med deltakernummer og initialer, ikke fulle navn', as
   const tekst = await skrivUtUtenNyeStilark(page, dialog, hentUtskrift);
   expect(tekst).toContain('Rom 1');
   expect(tekst).toContain('Eksempelbakeriet AS');
-  expect(tekst).toContain('1. ME');
-  expect(tekst).not.toMatch(/Etternavn\d|Marius|Emilie/);
+  expect(tekst).toContain('1. Marius Etternavn01');
 });
 
-test('skriver bare ut inkluderte intervjuer med initialer og deltakernummer', async ({
+test('skriver bare ut inkluderte intervjuer med deltakernummer og fullt navn', async ({
   page,
 }) => {
   const hentUtskrift = await fangUtskrift(page);
@@ -119,10 +118,9 @@ test('skriver bare ut inkluderte intervjuer med initialer og deltakernummer', as
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
   const tekst = await skrivUtUtenNyeStilark(page, dialog, hentUtskrift);
   expect(tekst).toContain('Eksempelbakeriet AS');
-  expect(tekst).toContain('2. EE');
-  expect(tekst).not.toContain('1. ME');
+  expect(tekst).toContain('2. Emilie Etternavn02');
+  expect(tekst).not.toContain('Marius');
   expect(tekst).not.toContain('Testfjord Verksted AS');
-  expect(tekst).not.toMatch(/Etternavn\d|Marius|Emilie/);
 });
 
 test('utskriftsdialogen holder tastaturfokus på knappene og rullefeltet', async ({
