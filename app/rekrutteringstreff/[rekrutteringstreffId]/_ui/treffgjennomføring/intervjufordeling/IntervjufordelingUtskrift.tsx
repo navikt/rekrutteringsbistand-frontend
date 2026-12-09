@@ -15,14 +15,14 @@ export interface Utskriftsfordeling {
 interface Props {
   åpen: boolean;
   fordelinger: Utskriftsfordeling[];
-  initialerPåJobbsøker: (personTreffId: string) => string;
+  navnPåJobbsøker: (personTreffId: string) => string;
   onLukk: () => void;
 }
 
 const IntervjufordelingUtskrift: FC<Props> = ({
   åpen,
   fordelinger,
-  initialerPåJobbsøker,
+  navnPåJobbsøker,
   onLukk,
 }) => (
   <Utskriftsdialog
@@ -49,7 +49,7 @@ const IntervjufordelingUtskrift: FC<Props> = ({
         >
           {personTreffIder.map((personTreffId) => (
             <Box as='li' key={personTreffId}>
-              <BodyShort>{initialerPåJobbsøker(personTreffId)}</BodyShort>
+              <BodyShort>{navnPåJobbsøker(personTreffId)}</BodyShort>
             </Box>
           ))}
         </VStack>
