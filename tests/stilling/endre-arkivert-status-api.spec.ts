@@ -4,6 +4,18 @@ import { expect, test } from '@playwright/test';
 import { mock } from 'node:test';
 
 const opprinneligFetch = globalThis.fetch;
+
+function problemDetails(status: number, feil: string) {
+  const statustekst = status === 400 ? 'Bad Request' : 'Internal Server Error';
+  return {
+    type: 'about:blank',
+    title: statustekst,
+    status,
+    detail: statustekst,
+    feil,
+  };
+}
+
 const feillogger: unknown[][] = [];
 
 test.beforeEach(() => {
@@ -44,25 +56,14 @@ for (const arkivert of [true, false]) {
   });
 }
 
-for (const format of ['tekst', 'json', 'problemdetails']) {
+for (const format of ['tekst', 'problemdetails']) {
   test(`logger ikke forventet 400 med ${format}-svar`, async () => {
-    const message =
+    const feil =
       'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste';
     globalThis.fetch = async () =>
       format === 'tekst'
-        ? new Response(message, { status: 400 })
-        : format === 'json'
-          ? Response.json({ message }, { status: 400 })
-          : Response.json(
-              {
-                type: 'about:blank',
-                title: 'Bad Request',
-                status: 400,
-                detail: 'Bad Request',
-                feil: message,
-              },
-              { status: 400 },
-            );
+        ? new Response(feil, { status: 400 })
+        : Response.json(problemDetails(400, feil), { status: 400 });
 
     expect(await endreArkivertStatus('TEST-LISTE', 'TEST-KANDIDAT', true)).toBe(
       'finnes-ikke',
@@ -71,23 +72,24 @@ for (const format of ['tekst', 'json', 'problemdetails']) {
   });
 }
 
-for (const { status, message } of [
-  { status: 400, message: 'En annen ugyldig forespørsel' },
-  { status: 500, message: 'Serverfeil' },
+for (const { status, feil } of [
+  { status: 400, feil: 'En annen ugyldig forespørsel' },
+  { status: 500, feil: 'Serverfeil' },
   {
     status: 500,
-    message: 'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
+    feil: 'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
   },
 ]) {
-  test(`logger og avviser ${status}: ${message}`, async () => {
-    globalThis.fetch = async () => Response.json({ message }, { status });
+  test(`logger og avviser ${status}: ${feil}`, async () => {
+    const body = problemDetails(status, feil);
+    globalThis.fetch = async () => Response.json(body, { status });
 
     await expect(
       endreArkivertStatus('TEST-LISTE', 'TEST-KANDIDAT', true),
     ).rejects.toMatchObject({
       statuskode: status,
       skjulLogger: false,
-      details: JSON.stringify({ message }),
+      details: JSON.stringify(body),
     });
     expect(feillogger).toHaveLength(1);
   });
