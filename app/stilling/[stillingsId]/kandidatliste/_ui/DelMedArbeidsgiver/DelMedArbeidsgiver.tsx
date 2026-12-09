@@ -80,13 +80,16 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
           typeof error.details === 'string'
             ? (JSON.parse(error.details) as unknown)
             : null;
-        if (
-          details &&
-          typeof details === 'object' &&
-          'message' in details &&
-          details.message
-        ) {
-          feilMelding = `Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «${details.message}».`;
+        // kandidat-api svarer med `feil` (ProblemDetails). `message` er det gamle formatet, og kan fjernes når steg 6b er i prod.
+        const { feil, message } =
+          details && typeof details === 'object'
+            ? (details as { feil?: unknown; message?: unknown })
+            : {};
+        const melding = [feil, message].find(
+          (verdi): verdi is string => typeof verdi === 'string' && verdi !== '',
+        );
+        if (melding) {
+          feilMelding = `Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «${melding}».`;
         }
       } catch {
         // details var ikke gyldig JSON, bruker standardmelding

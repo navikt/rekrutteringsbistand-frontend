@@ -239,6 +239,44 @@ test.describe('Del CV med arbeidsgiver', () => {
     await expect(dialog).toBeHidden();
   });
 
+  for (const { format, body } of [
+    {
+      format: 'ProblemDetails med feil',
+      body: {
+        type: 'about:blank',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Bad Request',
+        feil: 'Kandidaten er allerede delt',
+      },
+    },
+    {
+      format: 'gammelt format med message',
+      body: { message: 'Kandidaten er allerede delt' },
+    },
+  ]) {
+    test(`Viser feilmeldingen fra kandidat-api ved ${format}`, async ({
+      page,
+    }) => {
+      await page.route(DEL_CV_ENDEPUNKT, (route) =>
+        route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify(body),
+        }),
+      );
+
+      const dialog = await åpneDialog(page);
+      await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
+
+      await expect(
+        dialog.getByText(
+          'Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «Kandidaten er allerede delt».',
+        ),
+      ).toBeVisible({ timeout: 15000 });
+    });
+  }
+
   test('Dialogen kan ikke lukkes mens deling pågår', async ({ page }) => {
     let fullfør!: () => void;
     const venter = new Promise<void>((resolve) => (fullfør = resolve));

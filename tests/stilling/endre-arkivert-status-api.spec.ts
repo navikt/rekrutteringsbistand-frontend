@@ -44,14 +44,25 @@ for (const arkivert of [true, false]) {
   });
 }
 
-for (const format of ['tekst', 'json']) {
+for (const format of ['tekst', 'json', 'problemdetails']) {
   test(`logger ikke forventet 400 med ${format}-svar`, async () => {
     const message =
       'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste';
     globalThis.fetch = async () =>
       format === 'tekst'
         ? new Response(message, { status: 400 })
-        : Response.json({ message }, { status: 400 });
+        : format === 'json'
+          ? Response.json({ message }, { status: 400 })
+          : Response.json(
+              {
+                type: 'about:blank',
+                title: 'Bad Request',
+                status: 400,
+                detail: 'Bad Request',
+                feil: message,
+              },
+              { status: 400 },
+            );
 
     expect(await endreArkivertStatus('TEST-LISTE', 'TEST-KANDIDAT', true)).toBe(
       'finnes-ikke',
