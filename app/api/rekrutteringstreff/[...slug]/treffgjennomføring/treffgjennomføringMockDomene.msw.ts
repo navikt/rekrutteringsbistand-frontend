@@ -14,6 +14,7 @@
  * | lagArbeidsgiverRotasjon   | møteplan/MøteplanService.opprettMøteplan       |
  * | toggleOppmøte             | jobbsoker/oppmøte/OppmøteService               |
  * | tildelDeltakernummer      | jobbsoker/oppmøte/OppmøteRepository            |
+ * | frigiDeltakernummer       | jobbsoker/oppmøte/OppmøteRepository            |
  * | lagRegistreringshint      | treffgjennomføring/Registreringer.lagHint      |
  */
 import type { Treffgjennomføringsregistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
@@ -183,6 +184,11 @@ export const toggleOppmøte = (
     ? oppmøte.filter((id) => id !== personTreffId)
     : [...oppmøte, personTreffId];
 
+/**
+ * Gir jobbsøkeren det laveste ledige nummeret (≥ 1) i treffet, slik at numre
+ * frigitt av fjernet oppmøte gjenbrukes. Har jobbsøkeren allerede et nummer,
+ * beholdes det.
+ */
 export const tildelDeltakernummer = (
   deltakernummer: DeltakernummerDTO[],
   personTreffId: string,
@@ -191,13 +197,16 @@ export const tildelDeltakernummer = (
     return deltakernummer;
   }
 
-  const høyesteBrukte = deltakernummer.reduce(
-    (høyeste, rad) => Math.max(høyeste, rad.deltakernummer),
-    0,
-  );
+  const brukte = new Set(deltakernummer.map((rad) => rad.deltakernummer));
+  let ledig = 1;
+  while (brukte.has(ledig)) ledig++;
 
-  return [
-    ...deltakernummer,
-    { personTreffId, deltakernummer: høyesteBrukte + 1 },
-  ];
+  return [...deltakernummer, { personTreffId, deltakernummer: ledig }];
 };
+
+/** Gjør nummeret ledig igjen når oppmøtet fjernes. Andre beholder sine numre. */
+export const frigiDeltakernummer = (
+  deltakernummer: DeltakernummerDTO[],
+  personTreffId: string,
+): DeltakernummerDTO[] =>
+  deltakernummer.filter((rad) => rad.personTreffId !== personTreffId);

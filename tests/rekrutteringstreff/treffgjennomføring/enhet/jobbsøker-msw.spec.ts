@@ -177,7 +177,8 @@ for (const inkludert of [true, false]) {
     const etter = TreffgjennomføringSchema.parse(await fjernet.json());
     expect(etter.oppmøte).toEqual([]);
     expect(etter.rom).toEqual([{ romnummer: 1, jobbsøkere: [] }]);
-    expect(etter.deltakernummer).toEqual(før.deltakernummer);
+    // 409 lot nummeret stå. Først når oppmøtet faktisk fjernes, frigis det.
+    expect(etter.deltakernummer).toEqual([]);
     expect(await hent()).toEqual(etter);
   });
 }
@@ -217,6 +218,45 @@ test('oppmøtehintet nevner interesse og intervjufordeling hver for seg', async 
   expect(await svar.json()).toMatchObject({
     hint: 'Fjern registrerte interesser og fjern registrerte intervjufordelinger først.',
   });
+});
+
+test('fjernet oppmøte frigjør deltakernummeret, og andre beholder sine', async () => {
+  lagre({
+    oppmøte: ['mock-js-001', 'mock-js-002', 'mock-js-003'],
+    deltakernummer: [
+      { personTreffId: 'mock-js-001', deltakernummer: 1 },
+      { personTreffId: 'mock-js-002', deltakernummer: 2 },
+      { personTreffId: 'mock-js-003', deltakernummer: 3 },
+    ],
+  });
+  expect((await endreOppmøte('mock-js-002', false)).status).toBe(200);
+  expect((await hent()).deltakernummer).toEqual([
+    { personTreffId: 'mock-js-001', deltakernummer: 1 },
+    { personTreffId: 'mock-js-003', deltakernummer: 3 },
+  ]);
+
+  // Hullet gjenbrukes av neste som registreres.
+  expect((await endreOppmøte('mock-js-004', true)).status).toBe(200);
+  expect((await hent()).deltakernummer).toContainEqual({
+    personTreffId: 'mock-js-004',
+    deltakernummer: 2,
+  });
+
+  // Uten hull får neste høyeste + 1.
+  expect((await endreOppmøte('mock-js-005', true)).status).toBe(200);
+  expect((await hent()).deltakernummer).toContainEqual({
+    personTreffId: 'mock-js-005',
+    deltakernummer: 4,
+  });
+});
+
+test('jobbsøker som allerede har deltakernummer, beholder det', async () => {
+  const før = lagre({
+    oppmøte: [personTreffId],
+    deltakernummer: [{ personTreffId, deltakernummer: 3 }],
+  });
+  expect((await endreOppmøte(personTreffId, true)).status).toBe(200);
+  expect((await hent()).deltakernummer).toEqual(før.deltakernummer);
 });
 
 test('romplassering alene sperrer ikke fjerning av oppmøte', async () => {

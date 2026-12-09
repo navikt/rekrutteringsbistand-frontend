@@ -8,6 +8,7 @@ import {
 import {
   fordelIntervjuerForenklet,
   fordelJobbsøkerePåRom,
+  frigiDeltakernummer,
   lagArbeidsgiverRotasjon,
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
@@ -284,8 +285,12 @@ export const oppmøteMSWHandler = putMock(
       lagre(request, treffId, {
         ...treffgjennomføring,
         oppmøte,
-        deltakernummer:
-          erWorkOp(treffId) && oppmøte.includes(personTreffId)
+        deltakernummer: !oppmøte.includes(personTreffId)
+          ? frigiDeltakernummer(
+              treffgjennomføring.deltakernummer,
+              personTreffId,
+            )
+          : erWorkOp(treffId)
             ? tildelDeltakernummer(
                 treffgjennomføring.deltakernummer,
                 personTreffId,
