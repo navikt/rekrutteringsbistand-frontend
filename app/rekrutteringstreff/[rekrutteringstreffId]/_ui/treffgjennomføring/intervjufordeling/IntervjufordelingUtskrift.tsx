@@ -40,7 +40,11 @@ const IntervjufordelingUtskrift: FC<Props> = ({
         key={arbeidsgiver.arbeidsgiverTreffId}
         headingId={`utskrift-intervjufordeling-${arbeidsgiver.arbeidsgiverTreffId}`}
         tittel={arbeidsgiver.navn}
+        tittelSpacing={false}
       >
+        <BodyShort className={'mb-3'}>
+          <i>Antall jobbsøkere til intervju: {personTreffIder.length}</i>
+        </BodyShort>
         <VStack
           as='ol'
           gap='space-4'
