@@ -16,7 +16,7 @@ jobs:
       dev2-vars-path: '.nais/dev2-gcp.json'
       prod-vars-path: '.nais/prod-gcp.json'
       deploy-dev-branch: 'kopier-fnr'
-      deploy-dev2-branch: 'fjern_jobbsokerfane_etterregistrering_jobbsokerrettet'
+      deploy-dev2-branch: 'kandidat-api-feil-felt'
     secrets: inherit
     permissions:
       actions: write
