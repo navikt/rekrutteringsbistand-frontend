@@ -307,14 +307,20 @@ test('første oppmøte på WorkOp fordeler rom straks, og møteoppsettet beholde
   ]);
   expect(fordelt.arbeidsgiverRekkefølge).toHaveLength(5);
 
-  // Rommet med færrest får neste, laveste romnummer ved likt antall.
+  // Før lagring kan ingen flyttes, slik backend krever. Rom 1 blir tomt når
+  // oppmøtet fjernes, og neste får rommet med færrest (laveste ved likt).
   expect(
     (
-      await kall('/treffgjennomforing/romfordeling/mock-js-001', 'PUT', {
-        romnummer: 2,
+      await kall('/treffgjennomforing/romfordeling/mock-js-002', 'PUT', {
+        romnummer: 1,
       })
     ).status,
-  ).toBe(200);
+  ).toBe(400);
+  expect(
+    (await kall('/treffgjennomforing/romfordeling/fordel', 'POST')).status,
+  ).toBe(400);
+  expect((await hent()).rom.slice(0, 3)).toEqual(fordelt.rom.slice(0, 3));
+  expect((await endreOppmøte('mock-js-001', false)).status).toBe(200);
   expect((await endreOppmøte('mock-js-004', true)).status).toBe(200);
   expect((await hent()).rom[0].jobbsøkere).toEqual(['mock-js-004']);
 

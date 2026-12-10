@@ -71,6 +71,16 @@ const senesteSteg = (
   minst: GjeldendeSteg,
 ): GjeldendeSteg => (erMinst(nåværende, minst) ? nåværende : minst);
 
+// Som `MøteplanService.krevMøteoppsett`: rom kan bare endres etter at
+// møteoppsettet er lagret. Lagringen flytter steget fram til ROM.
+const kravOmLagretMøteoppsett = (treffgjennomføring: TreffgjennomføringDTO) =>
+  erMinst(treffgjennomføring.gjeldendeSteg, 'ROM')
+    ? null
+    : feilrespons(
+        'Møteoppsettet må opprettes før romfordeling kan endres',
+        400,
+      );
+
 const arbeidsgiverIderForTreff = (
   request: Request,
   treffId: string,
@@ -337,6 +347,8 @@ export const romfordelingMSWHandler = putMock(
     if (workOpFeil) return workOpFeil;
 
     const treffgjennomføring = hentTreffgjennomføring(request, treffId);
+    const møteoppsettFeil = kravOmLagretMøteoppsett(treffgjennomføring);
+    if (møteoppsettFeil) return møteoppsettFeil;
     const resultat = FlyttJobbsøkerRomSchema.safeParse(await request.json());
 
     if (!resultat.success) {
@@ -400,6 +412,8 @@ export const fordelRomMSWHandler = postMock(
     if (workOpFeil) return workOpFeil;
 
     const treffgjennomføring = hentTreffgjennomføring(request, treffId);
+    const møteoppsettFeil = kravOmLagretMøteoppsett(treffgjennomføring);
+    if (møteoppsettFeil) return møteoppsettFeil;
     const rom = fordelJobbsøkerePåRom(
       treffgjennomføring.oppmøte,
       treffgjennomføring.antallRom,
