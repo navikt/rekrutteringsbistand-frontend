@@ -323,42 +323,76 @@ test('slettedialogen sier at romnumrene kan endres når rommene ikke kan hentes'
   await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
 });
 
-const gjennomføringsruter = (
+// Svarer på hentinger av treffgjennomføringen med `førÅpning` til dialogen er
+// åpnet, og holder igjen hentinger som starter etter det til testen slipper dem.
+// Antallet hentinger før dialogen åpnes varierer: det globale SWR-oppsettet har
+// `revalidateOnMount` og `dedupingInterval: 0`, så fanen Arbeidsgivere henter
+// også når den monteres, med mindre den første hentingen pågår ennå.
+const gjennomføringsruter = async (
   page: Page,
-  første: (route: Route) => Promise<void>,
+  førÅpning: (route: Route) => Promise<void>,
 ) => {
-  let antall = 0;
+  let dialogÅpnet = false;
+  let pågårFør = 0;
+  let sistFør = 0;
+  let antallFør = 0;
+  let antallEtter = 0;
   let slipp!: () => void;
   const vent = new Promise<void>((resolve) => {
     slipp = resolve;
   });
-  let førsteFerdig!: () => void;
-  const førsteSvar = new Promise<void>((resolve) => {
-    førsteFerdig = resolve;
+  await page.route('**/treffgjennomforing-og-oppfolging', async (route) => {
+    if (!dialogÅpnet) {
+      antallFør += 1;
+      pågårFør += 1;
+      try {
+        await førÅpning(route);
+      } finally {
+        pågårFør -= 1;
+        sistFør = Date.now();
+      }
+      return;
+    }
+    antallEtter += 1;
+    await vent;
+    await route.continue();
   });
   return {
-    førsteSvar,
+    /** Åpner fanen og venter til rommene fra `førÅpning` ligger i cachen. */
+    åpneFanen: async () => {
+      await gotoApp(page, '/rekrutteringstreff/workop');
+      await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+      await expect(
+        page.getByRole('button', { name: 'Slett', exact: true }).nth(1),
+      ).toBeVisible();
+      // Fanen kan starte en ny henting litt etter at knappene vises. Vent til
+      // ingen henting har pågått på et sekund, slik at en henting etter
+      // åpningen kommer fra dialogen.
+      await expect
+        .poll(
+          () => antallFør > 0 && pågårFør === 0 && Date.now() - sistFør > 1000,
+          { intervals: [250] },
+        )
+        .toBe(true);
+    },
+    åpneDialogen: async () => {
+      dialogÅpnet = true;
+      await page
+        .getByRole('button', { name: 'Slett', exact: true })
+        .nth(1)
+        .click();
+      return page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+    },
+    antallEtter: () => antallEtter,
     slipp: () => slipp(),
-    antall: () => antall,
-    installer: () =>
-      page.route('**/treffgjennomforing-og-oppfolging', async (route) => {
-        antall += 1;
-        if (antall === 1) {
-          await første(route);
-          førsteFerdig();
-          return;
-        }
-        await vent;
-        await route.continue();
-      }),
   };
 };
 
 test('slettedialogen henter rommene på nytt og advarer etter den nye fordelingen', async ({
   page,
 }) => {
-  // Første svar fyller cachen med tomme rom, så ingen ville fått nytt rom.
-  const ruter = gjennomføringsruter(page, async (route) => {
+  // Før dialogen åpnes, får cachen tomme rom, så ingen ville fått nytt rom.
+  const ruter = await gjennomføringsruter(page, async (route) => {
     const svar = await route.fetch();
     const data = await svar.json();
     await route.fulfill({
@@ -373,23 +407,21 @@ test('slettedialogen henter rommene på nytt og advarer etter den nye fordelinge
       },
     });
   });
-  await ruter.installer();
-  await gotoApp(page, '/rekrutteringstreff/workop');
-  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
-  await ruter.førsteSvar;
-  expect(ruter.antall()).toBe(1);
+  await ruter.åpneFanen();
 
-  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
-  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  const dialog = await ruter.åpneDialogen();
   const status = dialog.getByRole('status');
   try {
-    await expect.poll(ruter.antall).toBe(2);
+    await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
     await expect(status).toHaveText(
       'Sjekker om noen jobbsøkere får nytt romnummer.',
     );
     await expect(
       dialog.getByRole('button', { name: 'Venter…' }),
     ).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Slett', exact: true }),
+    ).toHaveCount(0);
   } finally {
     ruter.slipp();
   }
@@ -403,18 +435,15 @@ test('slettedialogen henter rommene på nytt og advarer etter den nye fordelinge
 test('en ny henting etter feil vises som henting, ikke som feil', async ({
   page,
 }) => {
-  const ruter = gjennomføringsruter(page, (route) =>
+  const ruter = await gjennomføringsruter(page, (route) =>
     route.fulfill({ status: 500, body: 'TEKNISK_TESTFEIL' }),
   );
-  await ruter.installer();
-  await gotoApp(page, '/rekrutteringstreff/workop');
-  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
-  await ruter.førsteSvar;
+  await ruter.åpneFanen();
 
-  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
-  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  const dialog = await ruter.åpneDialogen();
   const status = dialog.getByRole('status');
   try {
+    await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
     await expect(status).toHaveText(
       'Sjekker om noen jobbsøkere får nytt romnummer.',
     );
