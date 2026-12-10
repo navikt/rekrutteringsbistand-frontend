@@ -375,6 +375,46 @@ test('sletting før møteoppsettet fjerner startrommet og fordeler personene på
   expect(etter.oppmøte).toEqual(før.oppmøte);
 });
 
+test('to slettinger på rad fordeler personene etter deltakernummer, ikke etter lagret rekkefølge', async () => {
+  lagre({
+    oppmøte: ['a', 'b', 'c', 'd', 'e'],
+    deltakernummer: ['a', 'b', 'c', 'd', 'e'].map((p, indeks) => ({
+      personTreffId: p,
+      deltakernummer: indeks + 1,
+    })),
+    rom: [
+      { romnummer: 1, jobbsøkere: ['b'] },
+      { romnummer: 2, jobbsøkere: ['a'] },
+      { romnummer: 3, jobbsøkere: ['c'] },
+      { romnummer: 4, jobbsøkere: ['d'] },
+      { romnummer: 5, jobbsøkere: ['e'] },
+    ],
+    arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(arbeidsgiverIder),
+  });
+
+  const romFor = (data: TreffgjennomføringDTO) =>
+    Object.fromEntries(
+      data.rom.flatMap((rom) => rom.jobbsøkere.map((p) => [p, rom.romnummer])),
+    );
+
+  // Rom 2 fjernes, og a legges i Rom 1 etter b.
+  expect(
+    (await kall(`/arbeidsgiver/${arbeidsgiverIder[1]}`, 'DELETE')).status,
+  ).toBe(204);
+  const mellom = await hent();
+  expect(romFor(mellom)).toEqual({ a: 1, b: 1, c: 2, d: 3, e: 4 });
+
+  // Rom 1 fjernes. Etter deltakernummer går a først, til det nye Rom 1, og b
+  // til Rom 2, slik backend og forhåndsberegningen gjør.
+  expect(fårJobbsøkereNyttRomVedSletting(mellom, arbeidsgiverIder[0])).toBe(
+    true,
+  );
+  expect(
+    (await kall(`/arbeidsgiver/${arbeidsgiverIder[0]}`, 'DELETE')).status,
+  ).toBe(204);
+  expect(romFor(await hent())).toEqual({ a: 1, c: 1, b: 2, d: 2, e: 3 });
+});
+
 test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet', () => {
   const nummer = (...personer: string[]) =>
     personer.map((personTreffId, indeks) => ({

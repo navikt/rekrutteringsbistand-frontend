@@ -14,6 +14,7 @@ import {
   fjernRomVedSletting,
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
+  sorterEtterDeltakernummer,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
 import { hentEllerOpprettTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockTilstand.msw';
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
@@ -227,7 +228,18 @@ export const mockSlettArbeidsgiver = (
     romnummer === undefined
       ? rom
       : rom.length > 0
-        ? fjernRomVedSletting(rom, romnummer)
+        ? // Backend går gjennom personene etter deltakernummer. Den lagrede
+          // rekkefølgen kan avvike etter en tidligere sletting.
+          fjernRomVedSletting(
+            rom.map((rad) => ({
+              ...rad,
+              jobbsøkere: sorterEtterDeltakernummer(
+                rad.jobbsøkere,
+                gjennomføring.deltakernummer,
+              ),
+            })),
+            romnummer,
+          )
         : [];
   treffgjennomføringStore.set(scopeKey, {
     ...gjennomføring,
