@@ -1,6 +1,5 @@
 import { RekrutteringstreffAPI } from '@/app/api/api-routes';
 import { mockHentArbeidsgivereForTreff } from '@/app/api/rekrutteringstreff/[...slug]/arbeidsgivere/arbeidsgivereMockBackend';
-import { rekrutteringstreffMock } from '@/app/api/rekrutteringstreff/[...slug]/rekrutteringstreffMock';
 import {
   harRegistreringer,
   tellRegistreringer,
@@ -16,6 +15,10 @@ import {
   tildelDeltakernummer,
   toggleOppmøte,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
+import {
+  erWorkOp,
+  hentEllerOpprettTreffgjennomføring,
+} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockTilstand.msw';
 import {
   ArbeidsgiverIntervjufordelingSchema,
   FlyttJobbsøkerRomSchema,
@@ -34,7 +37,6 @@ import {
   lagDeltakernummeroppslag,
   sammenlignDeltakernummer,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
-import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
 import { getMock, postMock, putMock } from '@/mocks/mockUtils';
 import { HttpResponse } from 'msw';
 
@@ -43,11 +45,6 @@ import { HttpResponse } from 'msw';
 const TREFFGJENNOMFØRING_OG_OPPFOLGING_STI = `${RekrutteringstreffAPI.internUrl}/:rekrutteringstreffId/treffgjennomforing-og-oppfolging`;
 const TREFFGJENNOMFØRING_STI = `${RekrutteringstreffAPI.internUrl}/:rekrutteringstreffId/treffgjennomforing`;
 const OPPFOLGING_STI = `${RekrutteringstreffAPI.internUrl}/:rekrutteringstreffId/oppfolging`;
-
-const WORKOP_TREFF_ID = 'workop';
-const STANDARD_STARTTIDSPUNKT = '10:00';
-const STANDARD_VARIGHET_MINUTTER = 10;
-const ANTALL_FREMMØTTE = 20;
 
 const feilrespons = (
   feil: string,
@@ -59,55 +56,10 @@ const treffIdFra = (
   params: Record<string, string | readonly string[] | undefined>,
 ) => params.rekrutteringstreffId as string;
 
-const erWorkOp = (rekrutteringstreffId: string) =>
-  rekrutteringstreffMock(rekrutteringstreffId).kategori ===
-  RekrutteringstreffKategori.WORKOP;
-
 const validerWorkOp = (rekrutteringstreffId: string) =>
   erWorkOp(rekrutteringstreffId)
     ? null
     : feilrespons('Endepunktet er bare tilgjengelig for WorkOp-treff.', 400);
-
-const lagFremmøttePersonTreffIder = () =>
-  Array.from(
-    { length: ANTALL_FREMMØTTE },
-    (_, indeks) => `mock-js-${String(indeks + 1).padStart(3, '0')}`,
-  );
-
-const lagTreffgjennomføringStartdata = (
-  rekrutteringstreffId: string,
-  arbeidsgiverTreffIder: string[],
-): TreffgjennomføringDTO => {
-  const fremmøtte =
-    rekrutteringstreffId === WORKOP_TREFF_ID
-      ? lagFremmøttePersonTreffIder()
-      : [];
-  const antallRom = Math.max(arbeidsgiverTreffIder.length, 1);
-  // De fremmøtte er registrert på et WorkOp-treff med arbeidsgivere, så de har allerede rom.
-  const romfordeling =
-    erWorkOp(rekrutteringstreffId) &&
-    fremmøtte.length > 0 &&
-    arbeidsgiverTreffIder.length > 0
-      ? startRomfordeling(fremmøtte, antallRom, arbeidsgiverTreffIder)
-      : { rom: [], arbeidsgiverRekkefølge: [] };
-
-  return {
-    rekrutteringstreffId,
-    gjeldendeSteg: 'OPPMØTE',
-    antallRom,
-    starttidspunkt: STANDARD_STARTTIDSPUNKT,
-    varighetPerMøteMinutter: STANDARD_VARIGHET_MINUTTER,
-    oppmøte: fremmøtte,
-    deltakernummer: fremmøtte.map((personTreffId, indeks) => ({
-      personTreffId,
-      deltakernummer: indeks + 1,
-    })),
-    ...romfordeling,
-    interesser: [],
-    intervjufordelinger: [],
-    vurderinger: [],
-  };
-};
 
 const STEG_REKKEFØLGE = GjeldendeStegSchema.options;
 
@@ -227,8 +179,8 @@ export const hentTreffgjennomføring = (
   request: Request,
   treffId: string,
 ): TreffgjennomføringDTO =>
-  treffgjennomføringStore.get(byggMswScopeKey(request, treffId)) ??
-  lagTreffgjennomføringStartdata(
+  hentEllerOpprettTreffgjennomføring(
+    byggMswScopeKey(request, treffId),
     treffId,
     arbeidsgiverIderForTreff(request, treffId),
   );

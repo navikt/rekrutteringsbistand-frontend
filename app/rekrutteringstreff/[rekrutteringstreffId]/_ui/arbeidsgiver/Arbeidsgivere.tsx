@@ -29,11 +29,12 @@ const Arbeidsgivere = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
-  const { advarselVedSletting, startromnummer } = useRomendringVedSletting({
-    rekrutteringstreffId,
-    erWorkOp,
-    erEier,
-  });
+  const { advarselVedSletting, startromnummer, henterRom, hentRomPåNytt } =
+    useRomendringVedSletting({
+      rekrutteringstreffId,
+      erWorkOp,
+      erEier,
+    });
 
   const {
     åpneRediger,
@@ -107,6 +108,8 @@ const Arbeidsgivere = () => {
                       startromnummer={startromnummer(
                         arbeidsgiver.arbeidsgiverTreffId,
                       )}
+                      henterRom={henterRom}
+                      onOpen={hentRomPåNytt}
                       loading={sletterArbeidsgiver}
                       disabled={kunEnArbeidsgiver || sletterArbeidsgiver}
                       onConfirm={() => bekreftSlett(arbeidsgiver)}

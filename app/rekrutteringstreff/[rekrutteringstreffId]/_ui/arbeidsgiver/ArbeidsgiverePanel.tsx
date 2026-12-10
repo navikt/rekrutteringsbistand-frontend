@@ -29,11 +29,12 @@ const ArbeidsgiverePanel: FC = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
-  const { advarselVedSletting, startromnummer } = useRomendringVedSletting({
-    rekrutteringstreffId,
-    erWorkOp,
-    erEier,
-  });
+  const { advarselVedSletting, startromnummer, henterRom, hentRomPåNytt } =
+    useRomendringVedSletting({
+      rekrutteringstreffId,
+      erWorkOp,
+      erEier,
+    });
   const { åpneRediger, behovPerArbeidsgiver, dialog } = useRedigerBehov();
   const [sletter, setSletter] = useState(false);
   const slettSisteArbeidsgiverTooltip =
@@ -60,6 +61,8 @@ const ArbeidsgiverePanel: FC = () => {
         navn={a.navn}
         advarsel={advarselVedSletting(a.arbeidsgiverTreffId)}
         startromnummer={startromnummer(a.arbeidsgiverTreffId)}
+        henterRom={henterRom}
+        onOpen={hentRomPåNytt}
         loading={sletter}
         disabled={kunEnArbeidsgiver || sletter}
         onConfirm={() => bekreftSlett(a)}

@@ -19,6 +19,8 @@ export interface SlettArbeidsgiverModalProps {
   advarsel?: string;
   /** Rommet arbeidsgiveren starter i. Brukes i feilteksten når jobbsøkere sitter der. */
   startromnummer?: number;
+  /** Rommene hentes ennå. Slettingen venter til vi vet om noen får nytt romnummer. */
+  henterRom?: boolean;
   loading?: boolean;
   disabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -39,6 +41,7 @@ const SlettArbeidsgiverModal = ({
   navn,
   advarsel,
   startromnummer,
+  henterRom,
   loading,
   disabled,
   onConfirm,
@@ -187,11 +190,21 @@ const SlettArbeidsgiverModal = ({
               rekrutteringstreffet?
             </BodyShort>
           )}
-          {advarsel && (
-            <InlineMessage status='warning' size='small' className='mt-4'>
-              {advarsel}
-            </InlineMessage>
-          )}
+          {/* Statusregionen står fast, slik at skjermlesere leser opp
+              resultatet når hentingen av rommene er ferdig. Bare innholdet byttes. */}
+          <div role='status'>
+            {henterRom ? (
+              <BodyShort size='small' className='mt-4'>
+                Sjekker om noen jobbsøkere får nytt romnummer.
+              </BodyShort>
+            ) : (
+              advarsel && (
+                <InlineMessage status='warning' size='small' className='mt-4'>
+                  {advarsel}
+                </InlineMessage>
+              )
+            )}
+          </div>
           {feil && (
             <Alert variant='error' role='alert' className='mt-4'>
               {feil}
@@ -204,8 +217,8 @@ const SlettArbeidsgiverModal = ({
             data-color='danger'
             variant='primary'
             onClick={handleConfirm}
-            loading={!!loading}
-            disabled={!!loading}
+            loading={!!loading || !!henterRom}
+            disabled={!!loading || !!henterRom}
           >
             Slett
           </Button>

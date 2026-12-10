@@ -40,7 +40,8 @@ export default function Oppmøterad({
 }: Props) {
   const feilId = useId();
   const romId = useId();
-  const visRom = erMøtt && romnummer !== undefined;
+  // Mens oppmøtet lagres, kan rommet endre seg. Taggen vises først når svaret er kommet.
+  const visRom = erMøtt && romnummer !== undefined && !venter;
   const beskrivelser = [visRom && romId, feil && feilId].filter(Boolean);
   const erLåst = erMøtt && harRegistreringer(registreringer);
   const forklaring = erLåst

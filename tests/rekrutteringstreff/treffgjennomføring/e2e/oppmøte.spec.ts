@@ -13,11 +13,13 @@ test('rask av og på kølegges for samme person uten å miste siste valg', async
   page,
 }) => {
   await åpneTreffgjennomføring(page);
-  const valg = page
+  const rad = page
     .getByRole('region', { name: 'Oppmøte', exact: true })
     .getByRole('listitem')
-    .filter({ hasText: 'Marius Etternavn01' })
-    .getByRole('checkbox');
+    .filter({ hasText: 'Marius Etternavn01' });
+  const valg = rad.getByRole('checkbox');
+  const romtag = rad.getByText(/^Rom \d+$/);
+  await expect(romtag).toBeVisible();
   let slippLagring!: () => void;
   const vent = new Promise<void>((resolve) => {
     slippLagring = resolve;
@@ -33,6 +35,8 @@ test('rask av og på kølegges for samme person uten å miste siste valg', async
     await valg.check();
     await expect(valg).toBeChecked();
     await expect.poll(() => valgTilServer).toEqual([false]);
+    // Rommet er ikke kjent før lagringen er ferdig, så det gamle vises ikke.
+    await expect(romtag).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Gå til rom og rotasjon' }),
     ).toBeDisabled();
@@ -41,6 +45,7 @@ test('rask av og på kølegges for samme person uten å miste siste valg', async
   }
   await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
   expect(valgTilServer).toEqual([false, true]);
+  await expect(romtag).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Gå til rom og rotasjon' }),
   ).toBeEnabled();

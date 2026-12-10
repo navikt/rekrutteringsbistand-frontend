@@ -31,9 +31,74 @@ export const lagStartromoppslag = (
   );
 
 /**
+ * Rommet med færrest personer. Ved likt antall vinner laveste romnummer, slik
+ * som `minBy` i backendens `Romfordeler`.
+ */
+const romMedFærrest = (rom: { romnummer: number; jobbsøkere: string[] }[]) =>
+  rom.reduce((minst, neste) =>
+    neste.jobbsøkere.length < minst.jobbsøkere.length ? neste : minst,
+  );
+
+/**
+ * Romnummeret til hver fremmøtt jobbsøker etter at backend har slettet
+ * arbeidsgiveren med startrommet `startrom` før møteoppsettet er lagret.
+ * Speiler `MøteplanRepository.fjernArbeidsgiverOgKompakter` og
+ * `Møteplansynk.plasserFremmøtteUtenRom`: startrommet fjernes, rommene over får
+ * ett lavere nummer, og personene som mistet rommet legges én om gangen i
+ * rommet med færrest, i samme rekkefølge som `oppmøte`.
+ *
+ * `oppmøte` i DTO-en kommer fra samme spørring som backend bruker når den
+ * plasserer (`OppmøteRepository.hentFremmøtteJobbsøkere`, sortert etter
+ * deltakernummer med manglende nummer sist og deretter intern id), så
+ * rekkefølgen er kjent også når deltakernummer mangler.
+ */
+const romnumreEtterSletting = (
+  treffgjennomføring: TreffgjennomføringDTO,
+  startrom: number,
+): Map<string, number> => {
+  const fordrevne = new Set(
+    treffgjennomføring.rom.find((rom) => rom.romnummer === startrom)
+      ?.jobbsøkere ?? [],
+  );
+  const kompaktert = treffgjennomføring.rom
+    .filter((rom) => rom.romnummer !== startrom)
+    .map((rom) => ({
+      romnummer: rom.romnummer > startrom ? rom.romnummer - 1 : rom.romnummer,
+      jobbsøkere: [...rom.jobbsøkere],
+    }));
+  if (fordrevne.size === 0) return lagRomoppslag(kompaktert);
+
+  const antallRom = Math.max(treffgjennomføring.antallRom - 1, 1);
+  const beholdt = Array.from({ length: antallRom }, (_, indeks) => ({
+    romnummer: indeks + 1,
+    jobbsøkere: [
+      ...(kompaktert.find((rom) => rom.romnummer === indeks + 1)?.jobbsøkere ??
+        []),
+    ],
+  }));
+  kompaktert
+    .filter((rom) => rom.romnummer > antallRom)
+    .flatMap((rom) => rom.jobbsøkere)
+    .forEach((person) => romMedFærrest(beholdt).jobbsøkere.push(person));
+
+  const fremmøtte = new Set(treffgjennomføring.oppmøte);
+  const plassert = new Set<string>();
+  beholdt.forEach((rom) => {
+    rom.jobbsøkere = rom.jobbsøkere.filter((person) => {
+      if (!fremmøtte.has(person) || plassert.has(person)) return false;
+      plassert.add(person);
+      return true;
+    });
+  });
+  treffgjennomføring.oppmøte
+    .filter((person) => !plassert.has(person))
+    .forEach((person) => romMedFærrest(beholdt).jobbsøkere.push(person));
+  return lagRomoppslag(beholdt);
+};
+
+/**
  * Før møteoppsettet er lagret, fjerner backend startrommet til en arbeidsgiver
- * som slettes. Personene i rommet fordeles på de andre rommene, og romnumrene
- * over blir ett lavere. Sant når minst én jobbsøker da får et annet romnummer.
+ * som slettes. Sant når minst én jobbsøker da får et annet romnummer enn før.
  */
 export const fårJobbsøkereNyttRomVedSletting = (
   treffgjennomføring: TreffgjennomføringDTO | undefined,
@@ -49,7 +114,8 @@ export const fårJobbsøkereNyttRomVedSletting = (
     (rad) => rad.arbeidsgiverTreffId === arbeidsgiverTreffId,
   )?.førsteRomnummer;
   if (startrom === undefined) return false;
-  return treffgjennomføring.rom.some(
-    (rom) => rom.romnummer >= startrom && rom.jobbsøkere.length > 0,
+  const etter = romnumreEtterSletting(treffgjennomføring, startrom);
+  return [...lagRomoppslag(treffgjennomføring.rom)].some(
+    ([person, romnummer]) => etter.get(person) !== romnummer,
   );
 };

@@ -59,22 +59,27 @@ export const slettArbeidsgiverMSWHandler = deleteMock(
       return new HttpResponse(null, { status: 204 });
     }
     if (resultat.status === 409) {
+      const felles = {
+        type: 'about:blank',
+        title: resultat.tittel,
+        status: resultat.status,
+        detail: resultat.feil,
+        instance: new URL(request.url).pathname,
+        timestamp: MOCK_NÅ.toISOString().slice(0, -1),
+        traceid: '00000000000000000000000000000000',
+        feil: resultat.feil,
+      };
       return HttpResponse.json(
-        {
-          type: 'about:blank',
-          title: 'ArbeidsgiverKanIkkeSlettesException',
-          status: resultat.status,
-          detail: resultat.feil,
-          instance: new URL(request.url).pathname,
-          timestamp: MOCK_NÅ.toISOString().slice(0, -1),
-          traceid: '00000000000000000000000000000000',
-          feil: resultat.feil,
-          hint: resultat.hint,
-          personerIRom: resultat.personerIRom,
-          interesser: resultat.interesser,
-          intervjufordelinger: resultat.intervjufordelinger,
-          vurderinger: resultat.vurderinger,
-        },
+        resultat.tittel === 'SisteArbeidsgiverKanIkkeSlettesException'
+          ? felles
+          : {
+              ...felles,
+              hint: resultat.hint,
+              personerIRom: resultat.personerIRom,
+              interesser: resultat.interesser,
+              intervjufordelinger: resultat.intervjufordelinger,
+              vurderinger: resultat.vurderinger,
+            },
         { status: resultat.status },
       );
     }

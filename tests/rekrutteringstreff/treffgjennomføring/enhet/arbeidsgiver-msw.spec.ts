@@ -376,7 +376,15 @@ test('sletting før møteoppsettet fjerner startrommet og fordeler personene på
 });
 
 test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet', () => {
+  const nummer = (...personer: string[]) =>
+    personer.map((personTreffId, indeks) => ({
+      personTreffId,
+      deltakernummer: indeks + 1,
+    }));
   const data = lagTreffgjennomføring({
+    antallRom: 3,
+    oppmøte: ['a'],
+    deltakernummer: nummer('a'),
     rom: [
       { romnummer: 1, jobbsøkere: ['a'] },
       { romnummer: 2, jobbsøkere: [] },
@@ -390,18 +398,52 @@ test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet'
   expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[1])).toBe(
     false,
   );
-  // Personen i rom 1 må flyttes.
-  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(true);
-  // Rom 3 blir rom 2.
+  // Rom 1 fjernes, og den eneste personen havner i det nye Rom 1.
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(
+    false,
+  );
+  // Rom 3 blir Rom 2.
   const medPersonOver = {
     ...data,
+    oppmøte: ['a', 'b'],
+    deltakernummer: nummer('a', 'b'),
     rom: [...data.rom.slice(0, 2), { romnummer: 3, jobbsøkere: ['b'] }],
   };
   expect(
     fårJobbsøkereNyttRomVedSletting(medPersonOver, arbeidsgiverIder[1]),
   ).toBe(true);
+  // To personer i Rom 1: den første blir i nye Rom 1, den andre går til Rom 2.
+  const toIStartrommet = {
+    ...data,
+    oppmøte: ['a', 'b'],
+    deltakernummer: nummer('a', 'b'),
+    rom: [{ romnummer: 1, jobbsøkere: ['a', 'b'] }, ...data.rom.slice(1)],
+  };
+  expect(
+    fårJobbsøkereNyttRomVedSletting(toIStartrommet, arbeidsgiverIder[0]),
+  ).toBe(true);
   expect(fårJobbsøkereNyttRomVedSletting(data, 'ukjent')).toBe(false);
   expect(fårJobbsøkereNyttRomVedSletting(undefined, arbeidsgiverIder[0])).toBe(
+    false,
+  );
+});
+
+test('advarer ikke når deltakernummer mangler og ingen får nytt romnummer', () => {
+  // To personer i Rom 1, tomt Rom 2. Rom 1 slettes, og begge havner i det nye
+  // Rom 1. Backend plasserer i oppmøterekkefølgen, som DTO-en beholder.
+  const data = lagTreffgjennomføring({
+    antallRom: 2,
+    oppmøte: ['a', 'b'],
+    deltakernummer: [],
+    rom: [
+      { romnummer: 1, jobbsøkere: ['a', 'b'] },
+      { romnummer: 2, jobbsøkere: [] },
+    ],
+    arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(
+      arbeidsgiverIder.slice(0, 2),
+    ),
+  });
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(
     false,
   );
 });
@@ -651,6 +693,63 @@ test('sletting av ukjent arbeidsgiver gir 404 uten endringer', async () => {
   const før = await startMøteplan();
   expect((await kall('/arbeidsgiver/finnes-ikke', 'DELETE')).status).toBe(404);
   expect(await hent()).toEqual(før);
+});
+
+test('GET, sletting og ny GET bruker samme tilstand, så lavere rom beholder numrene', async () => {
+  const før = await hent();
+  const slettes = før.arbeidsgiverRekkefølge.find(
+    (rad) => rad.førsteRomnummer === 3,
+  )!.arbeidsgiverTreffId;
+  const lavere = før.rom.filter((rom) => rom.romnummer < 3);
+  expect(lavere.flatMap((rom) => rom.jobbsøkere).length).toBeGreaterThan(0);
+  const varsel = fårJobbsøkereNyttRomVedSletting(før, slettes);
+
+  expect((await kall(`/arbeidsgiver/${slettes}`, 'DELETE')).status).toBe(204);
+  const etter = await hent();
+  for (const rom of lavere) {
+    for (const person of rom.jobbsøkere) {
+      expect(
+        etter.rom.find((rad) => rad.jobbsøkere.includes(person))?.romnummer,
+      ).toBe(rom.romnummer);
+    }
+  }
+  // Frontendens forhåndsberegning stemmer med det som faktisk skjedde.
+  const romFør = new Map(
+    før.rom.flatMap((rom) => rom.jobbsøkere.map((p) => [p, rom.romnummer])),
+  );
+  const endret = etter.rom.some((rom) =>
+    rom.jobbsøkere.some((p) => romFør.get(p) !== rom.romnummer),
+  );
+  expect(varsel).toBe(endret);
+});
+
+test('siste arbeidsgiver gir egen 409 før registreringene, uten antall', async () => {
+  const [eneste] = workOpArbeidsgivere();
+  arbeidsgiverStore.set(`default:${treffId}`, [eneste]);
+  lagre({
+    interesser: [
+      { personTreffId, arbeidsgiverTreffId: eneste.arbeidsgiverTreffId! },
+    ],
+  });
+  const svar = await kall(
+    `/arbeidsgiver/${eneste.arbeidsgiverTreffId}`,
+    'DELETE',
+  );
+  expect(svar.status).toBe(409);
+  const body = (await svar.json()) as Record<string, unknown>;
+  expect(body.title).toBe('SisteArbeidsgiverKanIkkeSlettesException');
+  for (const felt of [
+    'personerIRom',
+    'interesser',
+    'intervjufordelinger',
+    'vurderinger',
+    'hint',
+  ]) {
+    expect(body).not.toHaveProperty(felt);
+  }
+  expect(
+    ArbeidsgivereSchema.parse(await (await kall('/arbeidsgiver')).json()),
+  ).toEqual([eneste]);
 });
 
 test('vanlig treff får ingen intervjufordeling når interesse registreres etter vurderingen', async () => {

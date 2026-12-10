@@ -15,6 +15,8 @@ import {
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
+import { hentEllerOpprettTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockTilstand.msw';
+import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import { harVurderingsinnhold } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/vurdering';
 import { byggMswScopeKey } from '@/app/api/rekrutteringstreff/mswScope';
 import {
@@ -23,6 +25,26 @@ import {
   erNyopprettetUtkast,
   treffgjennomføringStore,
 } from '@/app/api/rekrutteringstreff/mswState';
+
+const arbeidsgiverTreffIder = (arbeidsgivere: ArbeidsgivereDTO): string[] =>
+  arbeidsgivere
+    .map((arbeidsgiver) => arbeidsgiver.arbeidsgiverTreffId)
+    .filter((id): id is string => Boolean(id));
+
+/**
+ * Samme tilstand som GET for treffgjennomføringen bruker. Bygges ut fra
+ * arbeidsgiverne før endringen, slik backend har dem.
+ */
+const hentGjennomføring = (
+  scopeKey: string,
+  treffId: string,
+  arbeidsgivere: ArbeidsgivereDTO,
+) =>
+  hentEllerOpprettTreffgjennomføring(
+    scopeKey,
+    treffId,
+    arbeidsgiverTreffIder(arbeidsgivere),
+  );
 
 export const mockHentArbeidsgivereForTreff = (
   request: Request,
@@ -67,19 +89,23 @@ export const mockOpprettArbeidsgiver = (
     poststed: body.poststed ?? null,
   } satisfies ArbeidsgiverDTO;
   const eksisterende = mockHentArbeidsgivereForTreff(request, treffId);
+  const gjennomføring = hentGjennomføring(scopeKey, treffId, eksisterende);
   arbeidsgiverStore.set(scopeKey, [...eksisterende, nyArbeidsgiver]);
-  leggTilIMøteplan(scopeKey, arbeidsgiverTreffId, eksisterende.length + 1);
+  leggTilIMøteplan(
+    scopeKey,
+    gjennomføring,
+    arbeidsgiverTreffId,
+    eksisterende.length + 1,
+  );
   return nyArbeidsgiver;
 };
 
 const leggTilIMøteplan = (
   scopeKey: string,
+  gjennomføring: TreffgjennomføringDTO,
   arbeidsgiverTreffId: string,
   antallArbeidsgivere: number,
 ) => {
-  const gjennomføring = treffgjennomføringStore.get(scopeKey);
-  if (!gjennomføring) return;
-
   const antallRom = Math.max(antallArbeidsgivere, 1);
   if (gjennomføring.rom.length === 0) {
     treffgjennomføringStore.set(scopeKey, { ...gjennomføring, antallRom });
@@ -119,6 +145,12 @@ type SlettArbeidsgiverResultat =
   | { status: 404; feil: string }
   | {
       status: 409;
+      tittel: 'SisteArbeidsgiverKanIkkeSlettesException';
+      feil: string;
+    }
+  | {
+      status: 409;
+      tittel: 'ArbeidsgiverKanIkkeSlettesException';
       feil: string;
       hint: string;
       personerIRom: number;
@@ -137,81 +169,86 @@ export const mockSlettArbeidsgiver = (
     return { status: 404, feil: 'Arbeidsgiveren finnes ikke på treffet.' };
   }
 
+  // Backend sjekker dette før registreringene, og sender ingen antall.
+  if (eksisterende.length <= 1) {
+    return {
+      status: 409,
+      tittel: 'SisteArbeidsgiverKanIkkeSlettesException',
+      feil: 'Treffet må alltid ha en arbeidsgiver som deltar. Legg til en ny arbeidsgiver først.',
+    };
+  }
+
   const scopeKey = byggMswScopeKey(request, treffId);
-  const gjennomføring = treffgjennomføringStore.get(scopeKey);
+  const gjennomføring = hentGjennomføring(scopeKey, treffId, eksisterende);
   const gjenstående = eksisterende.filter(
     (a) => a.arbeidsgiverTreffId !== arbeidsgiverId,
   );
-  if (gjennomføring) {
-    const rom = oppdaterRomEtterOppmøte(
-      gjennomføring.rom,
-      gjennomføring.oppmøte,
-    );
-    const romnummer = gjennomføring.arbeidsgiverRekkefølge.find(
-      (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
-    )?.førsteRomnummer;
-    // Før møteoppsettet er lagret, fordeles personene i rommet på de andre
-    // rommene. Etterpå må de flyttes manuelt først.
-    const møteoppsettLagret = gjennomføring.gjeldendeSteg !== 'OPPMØTE';
-    const personerIRom = møteoppsettLagret
-      ? (rom.find((rad) => rad.romnummer === romnummer)?.jobbsøkere.length ?? 0)
-      : 0;
-    const interesser = gjennomføring.interesser.filter(
-      (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
-    ).length;
-    // Backend lagrer én rad per jobbsøker og arbeidsgiver, både for inkluderte
-    // og ekskluderte, og teller radene.
-    const intervjufordelinger = new Set(
-      gjennomføring.intervjufordelinger
-        .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverId)
-        .flatMap((rad) => [
-          ...rad.inkludertePersonTreffIder,
-          ...rad.ekskludertePersonTreffIder,
-        ]),
-    ).size;
-    const vurderinger = gjennomføring.vurderinger.filter(
-      (rad) =>
-        rad.arbeidsgiverTreffId === arbeidsgiverId && harVurderingsinnhold(rad),
-    ).length;
+  const rom = oppdaterRomEtterOppmøte(gjennomføring.rom, gjennomføring.oppmøte);
+  const romnummer = gjennomføring.arbeidsgiverRekkefølge.find(
+    (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
+  )?.førsteRomnummer;
+  // Før møteoppsettet er lagret, fordeles personene i rommet på de andre
+  // rommene. Etterpå må de flyttes manuelt først.
+  const møteoppsettLagret = gjennomføring.gjeldendeSteg !== 'OPPMØTE';
+  const personerIRom = møteoppsettLagret
+    ? (rom.find((rad) => rad.romnummer === romnummer)?.jobbsøkere.length ?? 0)
+    : 0;
+  const interesser = gjennomføring.interesser.filter(
+    (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
+  ).length;
+  // Backend lagrer én rad per jobbsøker og arbeidsgiver, både for inkluderte
+  // og ekskluderte, og teller radene.
+  const intervjufordelinger = new Set(
+    gjennomføring.intervjufordelinger
+      .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverId)
+      .flatMap((rad) => [
+        ...rad.inkludertePersonTreffIder,
+        ...rad.ekskludertePersonTreffIder,
+      ]),
+  ).size;
+  const vurderinger = gjennomføring.vurderinger.filter(
+    (rad) =>
+      rad.arbeidsgiverTreffId === arbeidsgiverId && harVurderingsinnhold(rad),
+  ).length;
 
-    const registreringer = { interesser, intervjufordelinger, vurderinger };
-    if (personerIRom > 0 || harRegistreringer(registreringer)) {
-      return {
-        status: 409,
-        feil: 'Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.',
-        hint: lagRegistreringshint(registreringer, personerIRom),
-        personerIRom,
-        ...registreringer,
-      };
-    }
-
-    const gjenståendeRom =
-      romnummer === undefined
-        ? rom
-        : rom.length > 0
-          ? fjernRomVedSletting(rom, romnummer)
-          : [];
-    treffgjennomføringStore.set(scopeKey, {
-      ...gjennomføring,
-      antallRom: Math.max(gjenstående.length, 1),
-      rom: gjenståendeRom,
-      arbeidsgiverRekkefølge: gjennomføring.arbeidsgiverRekkefølge
-        .filter((rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId)
-        .map((rad) => ({
-          ...rad,
-          førsteRomnummer:
-            romnummer !== undefined && rad.førsteRomnummer > romnummer
-              ? rad.førsteRomnummer - 1
-              : rad.førsteRomnummer,
-        })),
-      intervjufordelinger: gjennomføring.intervjufordelinger.filter(
-        (rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId,
-      ),
-      vurderinger: gjennomføring.vurderinger.filter(
-        (rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId,
-      ),
-    });
+  const registreringer = { interesser, intervjufordelinger, vurderinger };
+  if (personerIRom > 0 || harRegistreringer(registreringer)) {
+    return {
+      status: 409,
+      tittel: 'ArbeidsgiverKanIkkeSlettesException',
+      feil: 'Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.',
+      hint: lagRegistreringshint(registreringer, personerIRom),
+      personerIRom,
+      ...registreringer,
+    };
   }
+
+  const gjenståendeRom =
+    romnummer === undefined
+      ? rom
+      : rom.length > 0
+        ? fjernRomVedSletting(rom, romnummer)
+        : [];
+  treffgjennomføringStore.set(scopeKey, {
+    ...gjennomføring,
+    antallRom: Math.max(gjenstående.length, 1),
+    rom: gjenståendeRom,
+    arbeidsgiverRekkefølge: gjennomføring.arbeidsgiverRekkefølge
+      .filter((rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId)
+      .map((rad) => ({
+        ...rad,
+        førsteRomnummer:
+          romnummer !== undefined && rad.førsteRomnummer > romnummer
+            ? rad.førsteRomnummer - 1
+            : rad.førsteRomnummer,
+      })),
+    intervjufordelinger: gjennomføring.intervjufordelinger.filter(
+      (rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId,
+    ),
+    vurderinger: gjennomføring.vurderinger.filter(
+      (rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId,
+    ),
+  });
   arbeidsgiverStore.set(scopeKey, gjenstående);
   return { status: 204 };
 };
