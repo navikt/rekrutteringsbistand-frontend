@@ -49,6 +49,8 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
 
   const harSvartJa = CVKandidaterSvartJa(markerteKandidater);
   const alleHarSvartJa = harSvartJa.length === markerteKandidater.length;
+  const antallKanIkkeDeles = markerteKandidater.length - harSvartJa.length;
+  const entallKanIkkeDeles = antallKanIkkeDeles === 1;
 
   const onDelMedArbeidsgiver = async (kandidatnummerListe: string[]) => {
     if (delingPågårRef.current) return;
@@ -129,9 +131,12 @@ const DelMedArbeidsgiver: FC<DelMedArbeidsgiverProps> = ({
               <Alert variant='warning' size='small' className='mb-4'>
                 <BodyLong>
                   {harSvartJa.length === 0
-                    ? 'Kandidaten(e) '
-                    : `${markerteKandidater.length - harSvartJa.length} av kandidatene har `}
-                  har ikke svart eller svart nei på om CV-en kan deles.
+                    ? `${entallKanIkkeDeles ? 'Kandidaten' : 'Kandidatene'} `
+                    : `${antallKanIkkeDeles} av kandidatene `}
+                  kan ikke deles med arbeidsgiver. Årsaken er at{' '}
+                  {entallKanIkkeDeles ? 'kandidaten' : 'kandidatene'} enten ikke
+                  har svart, har svart nei, har trukket samtykket eller at
+                  samtykket har utløpt.
                 </BodyLong>
               </Alert>
             )}
