@@ -29,7 +29,7 @@ const Arbeidsgivere = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
-  const romendringVedSletting = useRomendringVedSletting({
+  const { advarselVedSletting, startromnummer } = useRomendringVedSletting({
     rekrutteringstreffId,
     erWorkOp,
     erEier,
@@ -101,7 +101,10 @@ const Arbeidsgivere = () => {
                     )}
                     <SlettArbeidsgiverModal
                       navn={arbeidsgiver.navn}
-                      advarsel={romendringVedSletting(
+                      advarsel={advarselVedSletting(
+                        arbeidsgiver.arbeidsgiverTreffId,
+                      )}
+                      startromnummer={startromnummer(
                         arbeidsgiver.arbeidsgiverTreffId,
                       )}
                       loading={sletterArbeidsgiver}

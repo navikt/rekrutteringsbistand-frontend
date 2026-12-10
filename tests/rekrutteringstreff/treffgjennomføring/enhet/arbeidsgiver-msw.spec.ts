@@ -17,8 +17,14 @@ import {
   arbeidsgiverStore,
   treffgjennomføringStore,
 } from '@/app/api/rekrutteringstreff/mswState';
+import {
+  generellSlettesperretekst,
+  lagSlettArbeidsgiverFeilmelding,
+  ukjentSlettefeiltekst,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/arbeidsgiver/slettArbeidsgiverFeilmelding';
 import { fårJobbsøkereNyttRomVedSletting } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { mswHandlers } from '@/mocks/handlers';
+import { RekbisError } from '@/util/rekbisError';
 import { expect, test } from '@playwright/test';
 import { setupServer } from 'msw/node';
 
@@ -204,11 +210,21 @@ for (const medBehov of [false, true]) {
   });
 }
 
+type Antallfelt =
+  'personerIRom' | 'interesser' | 'intervjufordelinger' | 'vurderinger';
+const ingenSperrer: Record<Antallfelt, number> = {
+  personerIRom: 0,
+  interesser: 0,
+  intervjufordelinger: 0,
+  vurderinger: 0,
+};
+
 const sperrer: {
   navn: string;
   navnSuffiks?: string;
   data: Partial<TreffgjennomføringDTO>;
   hint: string;
+  antall: Partial<Record<Antallfelt, number>>;
 }[] = [
   {
     navn: 'personer i rom',
@@ -219,11 +235,13 @@ const sperrer: {
       arbeidsgiverRekkefølge: [{ arbeidsgiverTreffId, førsteRomnummer: 1 }],
     },
     hint: 'Flytt personene ut av arbeidsgiverens rom først.',
+    antall: { personerIRom: 1 },
   },
   {
     navn: 'interesser',
     data: { interesser: [{ personTreffId, arbeidsgiverTreffId }] },
     hint: 'Fjern registrerte interesser først.',
+    antall: { interesser: 1 },
   },
   ...[true, false].map((inkludert) => ({
     navn: inkludert
@@ -239,15 +257,17 @@ const sperrer: {
       ],
     },
     hint: 'Fjern registrerte intervjufordelinger først.',
+    antall: { intervjufordelinger: 1 },
   })),
   {
     navn: 'jobbtilbud uten vurderingsstatus',
     data: { vurderinger: [{ ...tomVurdering, jobbtilbud: true }] },
     hint: 'Nullstill registrerte vurderinger først.',
+    antall: { vurderinger: 1 },
   },
 ];
 
-for (const { navn, navnSuffiks = '', data, hint } of sperrer) {
+for (const { navn, navnSuffiks = '', data, hint, antall } of sperrer) {
   test(`sletting blokkeres med ${navn}${navnSuffiks} og endrer ingen data`, async () => {
     const før = lagre(data);
     const svar = await kall(`/arbeidsgiver/${arbeidsgiverTreffId}`, 'DELETE');
@@ -263,6 +283,8 @@ for (const { navn, navnSuffiks = '', data, hint } of sperrer) {
       traceid: '00000000000000000000000000000000',
       feil: 'Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.',
       hint,
+      ...ingenSperrer,
+      ...antall,
     });
     expect(await hent()).toEqual(før);
     const arbeidsgivere = ArbeidsgivereSchema.parse(
@@ -301,6 +323,11 @@ test('samler handlingene for alle slettesperrene i ProblemDetails-hintet', async
     traceid: '00000000000000000000000000000000',
     feil: 'Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.',
     hint: 'Flytt personene ut av arbeidsgiverens rom og fjern registrerte interesser og fjern registrerte intervjufordelinger og nullstill registrerte vurderinger først.',
+    // Intervjufordelinger telles per jobbsøker, både inkluderte og ekskluderte, som i backend.
+    personerIRom: 2,
+    interesser: 1,
+    intervjufordelinger: 2,
+    vurderinger: 1,
   });
   expect(await hent()).toEqual(før);
 });
@@ -377,6 +404,80 @@ test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet'
   expect(fårJobbsøkereNyttRomVedSletting(undefined, arbeidsgiverIder[0])).toBe(
     false,
   );
+});
+
+const slettefeil = (statuskode: number, details: unknown) =>
+  new RekbisError({
+    message: 'Konflikt i dataene',
+    statuskode,
+    details: typeof details === 'string' ? details : JSON.stringify(details),
+    skjulLogger: true,
+  });
+
+const sperre = (antall: Partial<Record<Antallfelt, number>>) =>
+  slettefeil(409, {
+    title: 'ArbeidsgiverKanIkkeSlettesException',
+    ...ingenSperrer,
+    ...antall,
+  });
+
+test('slettefeilen nevner jobbsøkerne i startrommet med entall og uten romnummer når rommet er ukjent', () => {
+  expect(lagSlettArbeidsgiverFeilmelding(sperre({ personerIRom: 1 }))).toBe(
+    '1 jobbsøker sitter i rommet der arbeidsgiveren starter. Flytt jobbsøkeren til et annet rom under Rom og rotasjon før du sletter arbeidsgiveren.',
+  );
+});
+
+test('slettefeilen nevner bare registreringstypene som finnes', () => {
+  expect(
+    lagSlettArbeidsgiverFeilmelding(sperre({ interesser: 2, vurderinger: 1 })),
+  ).toBe(
+    'Arbeidsgiveren har 2 registrerte interesser og 1 registrert vurdering. Fjern registreringene før du sletter arbeidsgiveren.',
+  );
+  expect(
+    lagSlettArbeidsgiverFeilmelding(
+      sperre({ personerIRom: 3, intervjufordelinger: 1 }),
+      2,
+    ),
+  ).toBe(
+    '3 jobbsøkere sitter i Rom 2, der arbeidsgiveren starter. Arbeidsgiveren har 1 registrert intervjufordeling. Flytt jobbsøkerne til andre rom under Rom og rotasjon, og fjern registreringen før du sletter arbeidsgiveren.',
+  );
+});
+
+test('slettefeilen bruker den generelle teksten når detaljene mangler eller er ugyldige', () => {
+  // Eldre backend uten antall.
+  expect(
+    lagSlettArbeidsgiverFeilmelding(
+      slettefeil(409, {
+        title: 'ArbeidsgiverKanIkkeSlettesException',
+        hint: 'Fjern registrerte interesser først.',
+      }),
+      1,
+    ),
+  ).toBe(generellSlettesperretekst);
+  expect(lagSlettArbeidsgiverFeilmelding(sperre({ interesser: -1 }))).toBe(
+    generellSlettesperretekst,
+  );
+  expect(lagSlettArbeidsgiverFeilmelding(sperre({}))).toBe(
+    generellSlettesperretekst,
+  );
+  // Siste arbeidsgiver gir også 409, men uten antall.
+  expect(
+    lagSlettArbeidsgiverFeilmelding(
+      slettefeil(409, {
+        ...ingenSperrer,
+        interesser: 1,
+        title: 'SisteArbeidsgiverKanIkkeSlettesException',
+      }),
+    ),
+  ).toBe(generellSlettesperretekst);
+  expect(lagSlettArbeidsgiverFeilmelding(slettefeil(409, 'ikke json'))).toBe(
+    generellSlettesperretekst,
+  );
+  expect(
+    lagSlettArbeidsgiverFeilmelding(
+      slettefeil(500, { title: 'ArbeidsgiverKanIkkeSlettesException' }),
+    ),
+  ).toBe(ukjentSlettefeiltekst);
 });
 
 test('sletter tomt mellomrom og bevarer de andre rommene og registreringene', async () => {

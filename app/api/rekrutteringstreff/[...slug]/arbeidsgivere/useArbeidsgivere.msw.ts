@@ -70,6 +70,10 @@ export const slettArbeidsgiverMSWHandler = deleteMock(
           traceid: '00000000000000000000000000000000',
           feil: resultat.feil,
           hint: resultat.hint,
+          personerIRom: resultat.personerIRom,
+          interesser: resultat.interesser,
+          intervjufordelinger: resultat.intervjufordelinger,
+          vurderinger: resultat.vurderinger,
         },
         { status: resultat.status },
       );

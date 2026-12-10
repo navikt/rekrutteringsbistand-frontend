@@ -29,7 +29,7 @@ const ArbeidsgiverePanel: FC = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
-  const romendringVedSletting = useRomendringVedSletting({
+  const { advarselVedSletting, startromnummer } = useRomendringVedSletting({
     rekrutteringstreffId,
     erWorkOp,
     erEier,
@@ -58,7 +58,8 @@ const ArbeidsgiverePanel: FC = () => {
     const slettKnapp = (
       <SlettArbeidsgiverModal
         navn={a.navn}
-        advarsel={romendringVedSletting(a.arbeidsgiverTreffId)}
+        advarsel={advarselVedSletting(a.arbeidsgiverTreffId)}
+        startromnummer={startromnummer(a.arbeidsgiverTreffId)}
         loading={sletter}
         disabled={kunEnArbeidsgiver || sletter}
         onConfirm={() => bekreftSlett(a)}

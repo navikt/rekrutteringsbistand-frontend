@@ -323,8 +323,9 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   expect((await svar).status()).toBe(409);
   await expect(dialog.getByRole('alert')).toContainText(
-    'Arbeidsgiveren har deltakere i startrommet eller registreringer i treffgjennomføringen.',
+    '4 jobbsøkere sitter i Rom 1, der arbeidsgiveren starter. Flytt jobbsøkerne til andre rom under Rom og rotasjon før du sletter arbeidsgiveren.',
   );
+  await expect(dialog).not.toContainText('registrer');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Avbryt' }).click();
   await expect(
@@ -332,24 +333,63 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
   ).toBeVisible();
 });
 
-test('slettedialog viser korte meldinger uten å tolke backenddetaljer', async ({
-  page,
-}) => {
+const åpneFørsteSlettedialog = async (page: Page) => {
   await åpneRomOgRotasjon(page);
   await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
   await page
     .getByRole('button', { name: 'Slett', exact: true })
     .first()
     .click();
-  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
-  let status = 409;
+  return page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+};
+
+test('slettedialog nevner bare registreringene som stopper slettingen', async ({
+  page,
+}) => {
+  const dialog = await åpneFørsteSlettedialog(page);
   await page.route('**/arbeidsgiver/*', (route) =>
     route.request().method() === 'DELETE'
       ? route.fulfill({
-          status,
-          contentType: 'text/plain',
-          body: 'TEKNISK_TESTFEIL',
+          status: 409,
+          json: {
+            title: 'ArbeidsgiverKanIkkeSlettesException',
+            status: 409,
+            hint: 'TEKNISK_TESTFEIL',
+            personerIRom: 0,
+            interesser: 2,
+            intervjufordelinger: 0,
+            vurderinger: 1,
+          },
         })
+      : route.continue(),
+  );
+
+  await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Arbeidsgiveren har 2 registrerte interesser og 1 registrert vurdering. Fjern registreringene før du sletter arbeidsgiveren.',
+  );
+  await expect(dialog).not.toContainText('jobbsøker');
+  await expect(dialog).not.toContainText('intervjufordeling');
+  await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
+});
+
+test('slettedialog bruker den generelle teksten når 409-svaret mangler antall', async ({
+  page,
+}) => {
+  const dialog = await åpneFørsteSlettedialog(page);
+  let svar: { status: number; contentType: string; body: string } = {
+    status: 409,
+    contentType: 'application/json',
+    // Svar fra en backend som ennå ikke sender antall.
+    body: JSON.stringify({
+      title: 'ArbeidsgiverKanIkkeSlettesException',
+      status: 409,
+      hint: 'TEKNISK_TESTFEIL',
+    }),
+  };
+  await page.route('**/arbeidsgiver/*', (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill(svar)
       : route.continue(),
   );
 
@@ -359,7 +399,7 @@ test('slettedialog viser korte meldinger uten å tolke backenddetaljer', async (
   );
   await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
 
-  status = 500;
+  svar = { status: 500, contentType: 'text/plain', body: 'TEKNISK_TESTFEIL' };
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText(
     'Kunne ikke slette arbeidsgiveren. Prøv igjen senere.',

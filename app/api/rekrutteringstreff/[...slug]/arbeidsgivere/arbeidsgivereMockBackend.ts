@@ -117,7 +117,15 @@ const leggTilIMøteplan = (
 type SlettArbeidsgiverResultat =
   | { status: 204 }
   | { status: 404; feil: string }
-  | { status: 409; feil: string; hint: string };
+  | {
+      status: 409;
+      feil: string;
+      hint: string;
+      personerIRom: number;
+      interesser: number;
+      intervjufordelinger: number;
+      vurderinger: number;
+    };
 
 export const mockSlettArbeidsgiver = (
   request: Request,
@@ -151,15 +159,16 @@ export const mockSlettArbeidsgiver = (
     const interesser = gjennomføring.interesser.filter(
       (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
     ).length;
-    const intervjufordelinger = gjennomføring.intervjufordelinger
-      .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverId)
-      .reduce(
-        (antall, rad) =>
-          antall +
-          rad.inkludertePersonTreffIder.length +
-          rad.ekskludertePersonTreffIder.length,
-        0,
-      );
+    // Backend lagrer én rad per jobbsøker og arbeidsgiver, både for inkluderte
+    // og ekskluderte, og teller radene.
+    const intervjufordelinger = new Set(
+      gjennomføring.intervjufordelinger
+        .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverId)
+        .flatMap((rad) => [
+          ...rad.inkludertePersonTreffIder,
+          ...rad.ekskludertePersonTreffIder,
+        ]),
+    ).size;
     const vurderinger = gjennomføring.vurderinger.filter(
       (rad) =>
         rad.arbeidsgiverTreffId === arbeidsgiverId && harVurderingsinnhold(rad),
@@ -171,6 +180,8 @@ export const mockSlettArbeidsgiver = (
         status: 409,
         feil: 'Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.',
         hint: lagRegistreringshint(registreringer, personerIRom),
+        personerIRom,
+        ...registreringer,
       };
     }
 

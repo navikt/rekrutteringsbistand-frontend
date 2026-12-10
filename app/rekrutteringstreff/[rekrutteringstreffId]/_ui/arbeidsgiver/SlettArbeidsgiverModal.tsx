@@ -1,7 +1,7 @@
 'use client';
 
+import { lagSlettArbeidsgiverFeilmelding } from './slettArbeidsgiverFeilmelding';
 import { ariaDeaktivertKnappKlasse } from '@/components/ui/ariaDeaktivertKnapp';
-import { RekbisError } from '@/util/rekbisError';
 import { TrashIcon, XMarkIcon } from '@navikt/aksel-icons';
 import {
   Alert,
@@ -17,6 +17,8 @@ export interface SlettArbeidsgiverModalProps {
   navn?: string;
   /** Vises som advarsel i bekreftelsen, for eksempel når jobbsøkere får nytt rom. */
   advarsel?: string;
+  /** Rommet arbeidsgiveren starter i. Brukes i feilteksten når jobbsøkere sitter der. */
+  startromnummer?: number;
   loading?: boolean;
   disabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -36,6 +38,7 @@ export interface SlettArbeidsgiverModalProps {
 const SlettArbeidsgiverModal = ({
   navn,
   advarsel,
+  startromnummer,
   loading,
   disabled,
   onConfirm,
@@ -71,14 +74,9 @@ const SlettArbeidsgiverModal = ({
       await Promise.resolve(onConfirm());
       closeModal();
     } catch (error) {
-      const slettFeil = RekbisError.ensure(error);
-      setFeil(
-        slettFeil.statuskode === 409
-          ? 'Arbeidsgiveren har deltakere i startrommet eller registreringer i treffgjennomføringen. Flytt deltakerne fra rommet der arbeidsgiveren starter til andre rom, og fjern registreringene før du sletter arbeidsgiveren.'
-          : 'Kunne ikke slette arbeidsgiveren. Prøv igjen senere.',
-      );
+      setFeil(lagSlettArbeidsgiverFeilmelding(error, startromnummer));
     }
-  }, [onConfirm, closeModal]);
+  }, [onConfirm, closeModal, startromnummer]);
 
   const handleCancel = useCallback(() => {
     if (loading) {
