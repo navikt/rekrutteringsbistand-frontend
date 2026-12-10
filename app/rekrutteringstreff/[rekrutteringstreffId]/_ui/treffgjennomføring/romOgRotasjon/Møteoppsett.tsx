@@ -60,9 +60,19 @@ const Møteoppsett: FC<Props> = ({
           </Heading>
 
           <BodyShort>
-            Møteplanen setter opp ett rom per arbeidsgiver, og fordeler de{' '}
-            {antallMøtt} fremmøtte jobbsøkerne på {treffgjennomføring.antallRom}{' '}
-            rom.
+            {treffgjennomføring.rom.length > 0 ? (
+              <>
+                De {antallMøtt} fremmøtte jobbsøkerne er fordelt på{' '}
+                {treffgjennomføring.antallRom} rom, ett per arbeidsgiver. Når
+                møteplanen er opprettet, kan du flytte dem til et annet rom.
+              </>
+            ) : (
+              <>
+                Møteplanen setter opp ett rom per arbeidsgiver, og fordeler de{' '}
+                {antallMøtt} fremmøtte jobbsøkerne på{' '}
+                {treffgjennomføring.antallRom} rom.
+              </>
+            )}
           </BodyShort>
 
           <MøteoppsettFelter

@@ -293,6 +293,70 @@ test('romplassering alene sperrer ikke fjerning av oppmøte', async () => {
   });
 });
 
+test('første oppmøte på WorkOp fordeler rom straks, og møteoppsettet beholder fordelingen', async () => {
+  lagre({});
+  for (const id of ['mock-js-001', 'mock-js-002', 'mock-js-003']) {
+    expect((await endreOppmøte(id, true)).status).toBe(200);
+  }
+  const fordelt = await hent();
+  expect(fordelt.gjeldendeSteg).toBe('OPPMØTE');
+  expect(fordelt.rom.slice(0, 3)).toEqual([
+    { romnummer: 1, jobbsøkere: ['mock-js-001'] },
+    { romnummer: 2, jobbsøkere: ['mock-js-002'] },
+    { romnummer: 3, jobbsøkere: ['mock-js-003'] },
+  ]);
+  expect(fordelt.arbeidsgiverRekkefølge).toHaveLength(5);
+
+  // Rommet med færrest får neste, laveste romnummer ved likt antall.
+  expect(
+    (
+      await kall('/treffgjennomforing/romfordeling/mock-js-001', 'PUT', {
+        romnummer: 2,
+      })
+    ).status,
+  ).toBe(200);
+  expect((await endreOppmøte('mock-js-004', true)).status).toBe(200);
+  expect((await hent()).rom[0].jobbsøkere).toEqual(['mock-js-004']);
+
+  const førOppsett = await hent();
+  const svar = await kall('/treffgjennomforing/moteoppsett', 'PUT', {
+    starttidspunkt: '12:00',
+    varighetPerMøteMinutter: 7,
+  });
+  expect(svar.status).toBe(200);
+  expect(await hent()).toEqual({
+    ...førOppsett,
+    starttidspunkt: '12:00',
+    varighetPerMøteMinutter: 7,
+    gjeldendeSteg: 'ROM',
+  });
+});
+
+test('oppmøte på treff som ikke er WorkOp, fordeler ingen rom', async () => {
+  const id = 'publisert';
+  expect(
+    (
+      await kall(
+        '/treffgjennomforing/oppmote',
+        'PUT',
+        { personTreffId, møtt: true },
+        scope,
+        id,
+      )
+    ).status,
+  ).toBe(200);
+  const svar = await kall(
+    '/treffgjennomforing-og-oppfolging',
+    'GET',
+    undefined,
+    scope,
+    id,
+  );
+  const gjennomføring = TreffgjennomføringSchema.parse(await svar.json());
+  expect(gjennomføring.oppmøte).toContain(personTreffId);
+  expect(gjennomføring.rom).toEqual([]);
+});
+
 test('ny jobbsøker får ikke oppmøte eller rom og kan slettes med tom 200-respons', async () => {
   expect(
     (

@@ -1,7 +1,14 @@
-import { expect, lagringsstatus, test, åpneRomOgRotasjon } from './oppsett';
+import {
+  expect,
+  lagringsstatus,
+  test,
+  åpneRomOgRotasjon,
+  åpneTreffgjennomføring,
+} from './oppsett';
 import { TreffgjennomføringSchema } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { romendringVedSlettingTekst } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/arbeidsgiver/useRomendringVedSletting';
 import { gotoApp } from '@/tests/gotoApp';
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 const rom = (page: Page, nummer: number) =>
   page
@@ -14,6 +21,23 @@ const ventPåGjennomføring = (page: Page) =>
       respons.request().method() === 'GET' &&
       respons.url().endsWith('/treffgjennomforing-og-oppfolging'),
   );
+
+// Fanen Arbeidsgivere kan hente gjennomføringen når den monteres. Etter
+// sletting skal testen bare lese svaret på en henting som startet etter DELETE.
+const ventPåGjennomføringEtterSletting = (page: Page) => {
+  const etterSletting = new Set<Request>();
+  let slettSendt = false;
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') slettSendt = true;
+    else if (slettSendt) etterSletting.add(request);
+  });
+  return page.waitForResponse(
+    (respons) =>
+      etterSletting.has(respons.request()) &&
+      respons.request().method() === 'GET' &&
+      respons.url().endsWith('/treffgjennomforing-og-oppfolging'),
+  );
+};
 
 const tellOppfriskninger = (page: Page) => {
   const kall: string[] = [];
@@ -131,7 +155,7 @@ test('tømming og sletting bevarer oppmøte og fjerner arbeidsgiveren fra rompla
   await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
   const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
   const oppfriskninger = tellOppfriskninger(page);
-  const gjennomføring = ventPåGjennomføring(page);
+  const gjennomføring = ventPåGjennomføringEtterSletting(page);
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   const oppdatert = TreffgjennomføringSchema.parse(
     await (await gjennomføring).json(),
@@ -181,6 +205,48 @@ test('tømming og sletting bevarer oppmøte og fjerner arbeidsgiveren fra rompla
     await page.keyboard.press('Escape');
     await expect(utskrift).toBeHidden();
   }
+});
+
+test('sletting før møteoppsettet advarer om nye romnumre og fordeler jobbsøkerne fra startrommet', async ({
+  page,
+}) => {
+  const lastet = ventPåGjennomføring(page);
+  await åpneTreffgjennomføring(page);
+  const før = TreffgjennomføringSchema.parse(await (await lastet).json());
+  expect(før.gjeldendeSteg).toBe('OPPMØTE');
+  expect(før.rom[1].jobbsøkere.length).toBeGreaterThan(0);
+
+  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
+  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await expect(dialog.getByText(romendringVedSlettingTekst)).toBeVisible();
+
+  const gjennomføring = ventPåGjennomføringEtterSletting(page);
+  await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
+  const etter = TreffgjennomføringSchema.parse(
+    await (await gjennomføring).json(),
+  );
+  await expect(dialog).toBeHidden();
+  expect(etter.antallRom).toBe(4);
+  expect(etter.rom.map(({ romnummer }) => romnummer)).toEqual([1, 2, 3, 4]);
+  expect(etter.rom.flatMap(({ jobbsøkere }) => jobbsøkere).sort()).toEqual(
+    før.rom.flatMap(({ jobbsøkere }) => jobbsøkere).sort(),
+  );
+  expect(etter.oppmøte).toEqual(før.oppmøte);
+
+  // Oppmøtesiden viser de nye romnumrene, og ingen står igjen i rom 5.
+  await page.getByRole('tab', { name: 'Treffgjennomføring' }).click();
+  const oppmøte = page.getByRole('region', { name: 'Oppmøte', exact: true });
+  const flyttet = før.rom[1].jobbsøkere[0];
+  const nyttRom = etter.rom.find(({ jobbsøkere }) =>
+    jobbsøkere.includes(flyttet),
+  )!.romnummer;
+  // mock-js-002 heter Etternavn02 i jobbsøkerlisten.
+  const etternavn = `Etternavn${flyttet.slice(-2)}`;
+  await expect(
+    oppmøte.getByRole('listitem').filter({ hasText: etternavn }),
+  ).toContainText(`Rom ${nyttRom}`);
+  await expect(oppmøte.getByText('Rom 5', { exact: true })).toHaveCount(0);
 });
 
 test('arbeidsgiverpanelet oppdaterer tillegg og sletting uten å hente ubrukt gjennomføring', async ({
@@ -246,6 +312,9 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
     .first()
     .click();
   const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await expect(dialog).toBeVisible();
+  // Etter at møteoppsettet er lagret, flyttes ingen automatisk.
+  await expect(dialog).not.toContainText(romendringVedSlettingTekst);
   const svar = page.waitForResponse(
     (respons) =>
       respons.request().method() === 'DELETE' &&

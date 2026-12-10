@@ -3,12 +3,20 @@
 import { ariaDeaktivertKnappKlasse } from '@/components/ui/ariaDeaktivertKnapp';
 import { RekbisError } from '@/util/rekbisError';
 import { TrashIcon, XMarkIcon } from '@navikt/aksel-icons';
-import { Alert, BodyShort, Button, Modal } from '@navikt/ds-react';
+import {
+  Alert,
+  BodyShort,
+  Button,
+  InlineMessage,
+  Modal,
+} from '@navikt/ds-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface SlettArbeidsgiverModalProps {
   navn?: string;
+  /** Vises som advarsel i bekreftelsen, for eksempel når jobbsøkere får nytt rom. */
+  advarsel?: string;
   loading?: boolean;
   disabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -27,6 +35,7 @@ export interface SlettArbeidsgiverModalProps {
 
 const SlettArbeidsgiverModal = ({
   navn,
+  advarsel,
   loading,
   disabled,
   onConfirm,
@@ -167,13 +176,23 @@ const SlettArbeidsgiverModal = ({
   return (
     <>
       {triggerElement}
-      <Modal ref={modalRef} header={{ heading: 'Slett arbeidsgiver' }}>
+      <Modal
+        ref={modalRef}
+        // Dialogen ligger i en knapperad med whitespace-nowrap, så teksten må få bryte.
+        className='whitespace-normal'
+        header={{ heading: 'Slett arbeidsgiver' }}
+      >
         <Modal.Body>
           {navn && (
             <BodyShort>
               Er du sikker på at du vil slette {navn} fra dette
               rekrutteringstreffet?
             </BodyShort>
+          )}
+          {advarsel && (
+            <InlineMessage status='warning' size='small' className='mt-4'>
+              {advarsel}
+            </InlineMessage>
           )}
           {feil && (
             <Alert variant='error' role='alert' className='mt-4'>

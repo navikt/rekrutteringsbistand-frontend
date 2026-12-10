@@ -17,6 +17,7 @@ import {
   arbeidsgiverStore,
   treffgjennomføringStore,
 } from '@/app/api/rekrutteringstreff/mswState';
+import { fårJobbsøkereNyttRomVedSletting } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { mswHandlers } from '@/mocks/handlers';
 import { expect, test } from '@playwright/test';
 import { setupServer } from 'msw/node';
@@ -205,12 +206,15 @@ for (const medBehov of [false, true]) {
 
 const sperrer: {
   navn: string;
+  navnSuffiks?: string;
   data: Partial<TreffgjennomføringDTO>;
   hint: string;
 }[] = [
   {
     navn: 'personer i rom',
+    navnSuffiks: ' etter lagret møteoppsett',
     data: {
+      gjeldendeSteg: 'ROM',
       rom: [{ romnummer: 1, jobbsøkere: [personTreffId] }],
       arbeidsgiverRekkefølge: [{ arbeidsgiverTreffId, førsteRomnummer: 1 }],
     },
@@ -243,8 +247,8 @@ const sperrer: {
   },
 ];
 
-for (const { navn, data, hint } of sperrer) {
-  test(`sletting blokkeres med ${navn} og endrer ingen data`, async () => {
+for (const { navn, navnSuffiks = '', data, hint } of sperrer) {
+  test(`sletting blokkeres med ${navn}${navnSuffiks} og endrer ingen data`, async () => {
     const før = lagre(data);
     const svar = await kall(`/arbeidsgiver/${arbeidsgiverTreffId}`, 'DELETE');
     expect(svar.status).toBe(409);
@@ -270,6 +274,7 @@ for (const { navn, data, hint } of sperrer) {
 
 test('samler handlingene for alle slettesperrene i ProblemDetails-hintet', async () => {
   const før = lagre({
+    gjeldendeSteg: 'ROM',
     oppmøte: [personTreffId, 'mock-js-002'],
     rom: [{ romnummer: 1, jobbsøkere: [personTreffId, 'mock-js-002'] }],
     arbeidsgiverRekkefølge: [{ arbeidsgiverTreffId, førsteRomnummer: 1 }],
@@ -298,6 +303,80 @@ test('samler handlingene for alle slettesperrene i ProblemDetails-hintet', async
     hint: 'Flytt personene ut av arbeidsgiverens rom og fjern registrerte interesser og fjern registrerte intervjufordelinger og nullstill registrerte vurderinger først.',
   });
   expect(await hent()).toEqual(før);
+});
+
+test('sletting før møteoppsettet fjerner startrommet og fordeler personene på rommene med færrest', async () => {
+  const rotasjon = lagArbeidsgiverRotasjon(arbeidsgiverIder);
+  const før = lagre({
+    oppmøte: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+    rom: [
+      { romnummer: 1, jobbsøkere: ['a', 'b'] },
+      { romnummer: 2, jobbsøkere: ['c', 'd'] },
+      { romnummer: 3, jobbsøkere: ['e'] },
+      { romnummer: 4, jobbsøkere: ['f', 'g'] },
+      { romnummer: 5, jobbsøkere: ['h'] },
+    ],
+    arbeidsgiverRekkefølge: rotasjon,
+  });
+  expect(fårJobbsøkereNyttRomVedSletting(før, arbeidsgiverIder[1])).toBe(true);
+  expect(
+    fårJobbsøkereNyttRomVedSletting(
+      { ...før, gjeldendeSteg: 'ROM' },
+      arbeidsgiverIder[1],
+    ),
+  ).toBe(false);
+
+  expect(
+    (await kall(`/arbeidsgiver/${arbeidsgiverIder[1]}`, 'DELETE')).status,
+  ).toBe(204);
+  const etter = await hent();
+  expect(etter.antallRom).toBe(4);
+  expect(etter.gjeldendeSteg).toBe('OPPMØTE');
+  // c går til rom 2 (tidligere 3) og d til rom 4 (tidligere 5): begge hadde én
+  // person, og laveste romnummer vinner ved likt.
+  expect(etter.rom).toEqual([
+    { romnummer: 1, jobbsøkere: ['a', 'b'] },
+    { romnummer: 2, jobbsøkere: ['e', 'c'] },
+    { romnummer: 3, jobbsøkere: ['f', 'g'] },
+    { romnummer: 4, jobbsøkere: ['h', 'd'] },
+  ]);
+  expect(etter.arbeidsgiverRekkefølge).toEqual(
+    lagArbeidsgiverRotasjon(
+      arbeidsgiverIder.filter((id) => id !== arbeidsgiverIder[1]),
+    ),
+  );
+  expect(etter.oppmøte).toEqual(før.oppmøte);
+});
+
+test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet', () => {
+  const data = lagTreffgjennomføring({
+    rom: [
+      { romnummer: 1, jobbsøkere: ['a'] },
+      { romnummer: 2, jobbsøkere: [] },
+      { romnummer: 3, jobbsøkere: [] },
+    ],
+    arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(
+      arbeidsgiverIder.slice(0, 3),
+    ),
+  });
+  // Tomt startrom og bare tomme rom over: ingen får nytt romnummer.
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[1])).toBe(
+    false,
+  );
+  // Personen i rom 1 må flyttes.
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(true);
+  // Rom 3 blir rom 2.
+  const medPersonOver = {
+    ...data,
+    rom: [...data.rom.slice(0, 2), { romnummer: 3, jobbsøkere: ['b'] }],
+  };
+  expect(
+    fårJobbsøkereNyttRomVedSletting(medPersonOver, arbeidsgiverIder[1]),
+  ).toBe(true);
+  expect(fårJobbsøkereNyttRomVedSletting(data, 'ukjent')).toBe(false);
+  expect(fårJobbsøkereNyttRomVedSletting(undefined, arbeidsgiverIder[0])).toBe(
+    false,
+  );
 });
 
 test('sletter tomt mellomrom og bevarer de andre rommene og registreringene', async () => {

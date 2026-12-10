@@ -5,6 +5,7 @@ import ArbeidsgiverKort from './ArbeidsgiverKort';
 import LeggTilArbeidsgiverKnapp from './LeggTilArbeidsgiverKnapp';
 import SlettArbeidsgiverModal from './SlettArbeidsgiverModal';
 import { useRedigerBehov } from './useRedigerBehov';
+import { useRomendringVedSletting } from './useRomendringVedSletting';
 import { slettArbeidsgiver } from '@/app/api/rekrutteringstreff/[...slug]/arbeidsgivere/mutations';
 import {
   ArbeidsgiverDTO,
@@ -28,6 +29,11 @@ const ArbeidsgiverePanel: FC = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
+  const romendringVedSletting = useRomendringVedSletting({
+    rekrutteringstreffId,
+    erWorkOp,
+    erEier,
+  });
   const { åpneRediger, behovPerArbeidsgiver, dialog } = useRedigerBehov();
   const [sletter, setSletter] = useState(false);
   const slettSisteArbeidsgiverTooltip =
@@ -52,6 +58,7 @@ const ArbeidsgiverePanel: FC = () => {
     const slettKnapp = (
       <SlettArbeidsgiverModal
         navn={a.navn}
+        advarsel={romendringVedSletting(a.arbeidsgiverTreffId)}
         loading={sletter}
         disabled={kunEnArbeidsgiver || sletter}
         onConfirm={() => bekreftSlett(a)}

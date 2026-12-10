@@ -4,6 +4,7 @@ import { tellRegistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treff
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import Autolagringsstatus from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Autolagringsstatus';
 import type { Navnvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
+import { lagRomoppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import Oppmøterad from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppmøte/Oppmøterad';
 import LitenPaginering from '@/components/paginering/LitenPaginering';
 import {
@@ -20,6 +21,8 @@ interface Props {
   side: number;
   onSidebytte: (side: number) => void;
   treffgjennomføring: TreffgjennomføringDTO;
+  /** Bare WorkOp-treff fordeler jobbsøkerne på rom. */
+  erWorkOp: boolean;
   antallMøtt: number;
   antallPåmeldte: number;
   visNavn: Navnvisning;
@@ -40,6 +43,7 @@ export default function Oppmøteliste({
   side,
   onSidebytte,
   treffgjennomføring,
+  erWorkOp,
   antallMøtt,
   antallPåmeldte,
   visNavn,
@@ -51,6 +55,7 @@ export default function Oppmøteliste({
   onToggleOppmøte,
 }: Props) {
   const oppmøteSet = new Set(treffgjennomføring.oppmøte);
+  const romnummerFor = lagRomoppslag(erWorkOp ? treffgjennomføring.rom : []);
 
   const total = antallPåmeldte;
   const skalVisePaginering = total > JOBBSØKERE_PER_SIDE;
@@ -117,6 +122,7 @@ export default function Oppmøteliste({
                   jobbsøker={jobbsøker}
                   navn={navn}
                   erMøtt={oppmøteSet.has(jobbsøker.personTreffId)}
+                  romnummer={romnummerFor.get(jobbsøker.personTreffId)}
                   registreringer={tellRegistreringer(
                     treffgjennomføring,
                     jobbsøker.personTreffId,

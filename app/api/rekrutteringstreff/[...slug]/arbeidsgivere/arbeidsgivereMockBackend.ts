@@ -11,6 +11,7 @@ import type {
 } from './useArbeidsgivereMedBehov';
 import { harRegistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
 import {
+  fjernRomVedSletting,
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
@@ -141,8 +142,12 @@ export const mockSlettArbeidsgiver = (
     const romnummer = gjennomføring.arbeidsgiverRekkefølge.find(
       (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
     )?.førsteRomnummer;
-    const personerIRom =
-      rom.find((rad) => rad.romnummer === romnummer)?.jobbsøkere.length ?? 0;
+    // Før møteoppsettet er lagret, fordeles personene i rommet på de andre
+    // rommene. Etterpå må de flyttes manuelt først.
+    const møteoppsettLagret = gjennomføring.gjeldendeSteg !== 'OPPMØTE';
+    const personerIRom = møteoppsettLagret
+      ? (rom.find((rad) => rad.romnummer === romnummer)?.jobbsøkere.length ?? 0)
+      : 0;
     const interesser = gjennomføring.interesser.filter(
       (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
     ).length;
@@ -169,22 +174,16 @@ export const mockSlettArbeidsgiver = (
       };
     }
 
-    const gjenståendeRom = rom
-      .filter((rad) => rad.romnummer !== romnummer)
-      .map((rad) => ({
-        ...rad,
-        romnummer:
-          romnummer !== undefined && rad.romnummer > romnummer
-            ? rad.romnummer - 1
-            : rad.romnummer,
-      }));
+    const gjenståendeRom =
+      romnummer === undefined
+        ? rom
+        : rom.length > 0
+          ? fjernRomVedSletting(rom, romnummer)
+          : [];
     treffgjennomføringStore.set(scopeKey, {
       ...gjennomføring,
       antallRom: Math.max(gjenstående.length, 1),
-      rom:
-        rom.length > 0 && gjenståendeRom.length === 0
-          ? [{ romnummer: 1, jobbsøkere: [] }]
-          : gjenståendeRom,
+      rom: gjenståendeRom,
       arbeidsgiverRekkefølge: gjennomføring.arbeidsgiverRekkefølge
         .filter((rad) => rad.arbeidsgiverTreffId !== arbeidsgiverId)
         .map((rad) => ({

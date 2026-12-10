@@ -9,10 +9,10 @@ import {
   fordelIntervjuerForenklet,
   fordelJobbsøkerePåRom,
   frigiDeltakernummer,
-  lagArbeidsgiverRotasjon,
   lagRegistreringshint,
   oppdaterRomEtterOppmøte,
   sorterEtterDeltakernummer,
+  startRomfordeling,
   tildelDeltakernummer,
   toggleOppmøte,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
@@ -76,17 +76,25 @@ const lagFremmøttePersonTreffIder = () =>
 
 const lagTreffgjennomføringStartdata = (
   rekrutteringstreffId: string,
-  antallArbeidsgivere: number,
+  arbeidsgiverTreffIder: string[],
 ): TreffgjennomføringDTO => {
   const fremmøtte =
     rekrutteringstreffId === WORKOP_TREFF_ID
       ? lagFremmøttePersonTreffIder()
       : [];
+  const antallRom = Math.max(arbeidsgiverTreffIder.length, 1);
+  // De fremmøtte er registrert på et WorkOp-treff med arbeidsgivere, så de har allerede rom.
+  const romfordeling =
+    erWorkOp(rekrutteringstreffId) &&
+    fremmøtte.length > 0 &&
+    arbeidsgiverTreffIder.length > 0
+      ? startRomfordeling(fremmøtte, antallRom, arbeidsgiverTreffIder)
+      : { rom: [], arbeidsgiverRekkefølge: [] };
 
   return {
     rekrutteringstreffId,
     gjeldendeSteg: 'OPPMØTE',
-    antallRom: Math.max(antallArbeidsgivere, 1),
+    antallRom,
     starttidspunkt: STANDARD_STARTTIDSPUNKT,
     varighetPerMøteMinutter: STANDARD_VARIGHET_MINUTTER,
     oppmøte: fremmøtte,
@@ -94,8 +102,7 @@ const lagTreffgjennomføringStartdata = (
       personTreffId,
       deltakernummer: indeks + 1,
     })),
-    rom: [],
-    arbeidsgiverRekkefølge: [],
+    ...romfordeling,
     interesser: [],
     intervjufordelinger: [],
     vurderinger: [],
@@ -223,7 +230,7 @@ export const hentTreffgjennomføring = (
   treffgjennomføringStore.get(byggMswScopeKey(request, treffId)) ??
   lagTreffgjennomføringStartdata(
     treffId,
-    arbeidsgiverIderForTreff(request, treffId).length,
+    arbeidsgiverIderForTreff(request, treffId),
   );
 
 const lagre = (
@@ -287,18 +294,26 @@ export const oppmøteMSWHandler = putMock(
         : treffgjennomføring.deltakernummer;
     // Backend leser oppmøte og romlister sortert etter deltakernummer.
     const oppmøte = sorterEtterDeltakernummer(oppmøteUsortert, deltakernummer);
-    const rom =
-      treffgjennomføring.rom.length > 0
-        ? oppdaterRomEtterOppmøte(treffgjennomføring.rom, oppmøte).map(
-            (rommet) => ({
-              ...rommet,
-              jobbsøkere: sorterEtterDeltakernummer(
-                rommet.jobbsøkere,
-                deltakernummer,
-              ),
-            }),
-          )
-        : treffgjennomføring.rom;
+    const arbeidsgiverIder = arbeidsgiverIderForTreff(request, treffId);
+    const skalStarteRomfordeling =
+      erWorkOp(treffId) &&
+      treffgjennomføring.rom.length === 0 &&
+      oppmøte.includes(personTreffId) &&
+      arbeidsgiverIder.length > 0;
+    const romfordeling = skalStarteRomfordeling
+      ? startRomfordeling(
+          oppmøte,
+          treffgjennomføring.antallRom,
+          arbeidsgiverIder,
+        )
+      : {
+          rom: oppdaterRomEtterOppmøte(treffgjennomføring.rom, oppmøte),
+          arbeidsgiverRekkefølge: treffgjennomføring.arbeidsgiverRekkefølge,
+        };
+    const rom = romfordeling.rom.map((rommet) => ({
+      ...rommet,
+      jobbsøkere: sorterEtterDeltakernummer(rommet.jobbsøkere, deltakernummer),
+    }));
 
     return HttpResponse.json(
       lagre(request, treffId, {
@@ -306,6 +321,7 @@ export const oppmøteMSWHandler = putMock(
         oppmøte,
         deltakernummer,
         rom,
+        arbeidsgiverRekkefølge: romfordeling.arbeidsgiverRekkefølge,
       }),
     );
   },
@@ -325,7 +341,8 @@ export const møteoppsettMSWHandler = putMock(
       return feilrespons('Ugyldig møteoppsett.', 400);
     }
 
-    if (treffgjennomføring.rom.length > 0) {
+    // Møteoppsettet er lagret før når steget er flyttet fram til ROM. Da endres bare tidene.
+    if (erMinst(treffgjennomføring.gjeldendeSteg, 'ROM')) {
       return HttpResponse.json(
         lagre(request, treffId, {
           ...treffgjennomføring,
@@ -335,20 +352,24 @@ export const møteoppsettMSWHandler = putMock(
       );
     }
 
-    const rom = fordelJobbsøkerePåRom(
-      treffgjennomføring.oppmøte,
-      treffgjennomføring.antallRom,
-    );
-    const arbeidsgiverRekkefølge = lagArbeidsgiverRotasjon(
-      arbeidsgiverIderForTreff(request, treffId),
-    );
+    // Første lagring beholder fordelingen som ble startet ved oppmøte.
+    const romfordeling =
+      treffgjennomføring.rom.length > 0
+        ? {
+            rom: treffgjennomføring.rom,
+            arbeidsgiverRekkefølge: treffgjennomføring.arbeidsgiverRekkefølge,
+          }
+        : startRomfordeling(
+            treffgjennomføring.oppmøte,
+            treffgjennomføring.antallRom,
+            arbeidsgiverIderForTreff(request, treffId),
+          );
 
     return HttpResponse.json(
       lagre(request, treffId, {
         ...treffgjennomføring,
         ...resultat.data,
-        rom,
-        arbeidsgiverRekkefølge,
+        ...romfordeling,
         gjeldendeSteg: senesteSteg(treffgjennomføring.gjeldendeSteg, 'ROM'),
       }),
     );

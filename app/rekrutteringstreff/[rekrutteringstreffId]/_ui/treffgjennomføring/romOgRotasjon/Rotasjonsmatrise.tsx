@@ -1,5 +1,6 @@
 'use client';
 
+import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { FRYST_KOLONNE_KLASSE } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/uuKlasser';
 import type { Rotasjonsrunde } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/rotasjonsplan';
 import { Heading, Table } from '@navikt/ds-react';
@@ -56,7 +57,7 @@ const Rotasjonsmatrise: FC<Props> = ({
               </Table.HeaderCell>
               {romIRotasjonen.map((rom) => (
                 <Table.HeaderCell scope='col' key={rom.romnummer}>
-                  Rom {rom.romnummer}
+                  {romvisning(rom.romnummer)}
                 </Table.HeaderCell>
               ))}
               {harVenteplasser && (
