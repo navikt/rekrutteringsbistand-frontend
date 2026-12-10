@@ -41,7 +41,8 @@ const romMedFærrest = (rom: { romnummer: number; jobbsøkere: string[] }[]) =>
 
 /**
  * Romnummeret til hver fremmøtt jobbsøker etter at backend har slettet
- * arbeidsgiveren med startrommet `startrom` før møteoppsettet er lagret.
+ * arbeidsgiveren med startrommet `startrom`. Etter at møteoppsettet er lagret,
+ * er startrommet alltid tomt, så da blir det bare ny nummerering.
  * Speiler `MøteplanRepository.fjernArbeidsgiverOgKompakter` og
  * `Møteplansynk.plasserFremmøtteUtenRom`: startrommet fjernes, rommene over får
  * ett lavere nummer, og personene som mistet rommet legges én om gangen i
@@ -97,23 +98,27 @@ const romnumreEtterSletting = (
 };
 
 /**
- * Før møteoppsettet er lagret, fjerner backend startrommet til en arbeidsgiver
- * som slettes. Sant når minst én jobbsøker da får et annet romnummer enn før.
+ * Backend fjerner startrommet til en arbeidsgiver som slettes, og rommene over
+ * får ett lavere nummer. Det gjelder også etter at møteoppsettet er lagret.
+ * Sant når minst én jobbsøker da får et annet romnummer enn før.
+ *
+ * Etter lagring avviser backend slettingen (409) når det sitter jobbsøkere i
+ * startrommet. Da vises feilen i stedet for advarselen.
  */
 export const fårJobbsøkereNyttRomVedSletting = (
   treffgjennomføring: TreffgjennomføringDTO | undefined,
   arbeidsgiverTreffId: string | undefined,
 ): boolean => {
-  if (
-    !treffgjennomføring ||
-    !arbeidsgiverTreffId ||
-    erMøteoppsettLagret(treffgjennomføring)
-  )
-    return false;
+  if (!treffgjennomføring || !arbeidsgiverTreffId) return false;
   const startrom = treffgjennomføring.arbeidsgiverRekkefølge.find(
     (rad) => rad.arbeidsgiverTreffId === arbeidsgiverTreffId,
   )?.førsteRomnummer;
   if (startrom === undefined) return false;
+  const personerIStartrommet =
+    treffgjennomføring.rom.find((rom) => rom.romnummer === startrom)?.jobbsøkere
+      .length ?? 0;
+  if (erMøteoppsettLagret(treffgjennomføring) && personerIStartrommet > 0)
+    return false;
   const etter = romnumreEtterSletting(treffgjennomføring, startrom);
   return [...lagRomoppslag(treffgjennomføring.rom)].some(
     ([person, romnummer]) => etter.get(person) !== romnummer,

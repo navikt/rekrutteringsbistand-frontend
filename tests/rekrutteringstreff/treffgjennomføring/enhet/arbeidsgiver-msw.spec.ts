@@ -415,6 +415,32 @@ test('to slettinger på rad fordeler personene etter deltakernummer, ikke etter 
   expect(romFor(await hent())).toEqual({ a: 1, c: 1, b: 2, d: 2, e: 3 });
 });
 
+test('etter lagret møteoppsett advarer slettingen om ny nummerering, men ikke når startrommet sperrer', () => {
+  const data = lagTreffgjennomføring({
+    antallRom: 3,
+    gjeldendeSteg: 'ROM',
+    oppmøte: ['a', 'b'],
+    deltakernummer: [
+      { personTreffId: 'a', deltakernummer: 1 },
+      { personTreffId: 'b', deltakernummer: 2 },
+    ],
+    rom: [
+      { romnummer: 1, jobbsøkere: ['a'] },
+      { romnummer: 2, jobbsøkere: [] },
+      { romnummer: 3, jobbsøkere: ['b'] },
+    ],
+    arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(
+      arbeidsgiverIder.slice(0, 3),
+    ),
+  });
+  // Tomt Rom 2 fjernes, og b går fra Rom 3 til Rom 2.
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[1])).toBe(true);
+  // a sitter i Rom 1, så backend avviser slettingen med 409.
+  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(
+    false,
+  );
+});
+
 test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet', () => {
   const nummer = (...personer: string[]) =>
     personer.map((personTreffId, indeks) => ({
