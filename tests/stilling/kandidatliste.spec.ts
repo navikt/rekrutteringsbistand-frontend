@@ -216,7 +216,12 @@ test.describe('Del CV med arbeidsgiver', () => {
       route.fulfill({
         status: 500,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Noe gikk galt' }),
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Internal Server Error',
+          status: 500,
+          detail: 'Internal Server Error',
+        }),
       }),
     );
 
@@ -237,6 +242,31 @@ test.describe('Del CV med arbeidsgiver', () => {
     );
     await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test('Viser feilmeldingen fra kandidat-api', async ({ page }) => {
+    await page.route(DEL_CV_ENDEPUNKT, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Bad Request',
+          feil: 'Kandidaten er allerede delt',
+        }),
+      }),
+    );
+
+    const dialog = await åpneDialog(page);
+    await dialog.getByRole('button', { name: 'Del kandidatene' }).click();
+
+    await expect(
+      dialog.getByText(
+        'Kunne ikke dele kandidatene med arbeidsgiver. Feilmelding er «Kandidaten er allerede delt».',
+      ),
+    ).toBeVisible({ timeout: 15000 });
   });
 
   test('Dialogen kan ikke lukkes mens deling pågår', async ({ page }) => {

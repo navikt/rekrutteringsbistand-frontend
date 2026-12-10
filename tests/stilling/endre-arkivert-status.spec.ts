@@ -11,6 +11,22 @@ test.use({ storageState: 'tests/.auth/arbeigsgiverrettet.json' });
 const arkivertEndepunkt =
   '**/api/kandidat/veileder/kandidatlister/TEST-ARKIVERING/kandidater/TEST-KANDIDAT/arkivert';
 
+const statustekster: Record<number, string> = {
+  400: 'Bad Request',
+  404: 'Not Found',
+  500: 'Internal Server Error',
+};
+
+function problemDetails(status: number, feil: string) {
+  return {
+    type: 'about:blank',
+    title: statustekster[status],
+    status,
+    detail: statustekster[status],
+    feil,
+  };
+}
+
 async function åpneModal(page: Page, arkivert: boolean, detaljvisning = false) {
   let kandidatMangler = false;
   let listekall = 0;
@@ -47,7 +63,10 @@ async function åpneModal(page: Page, arkivert: boolean, detaljvisning = false) 
       detaljkall++;
       return route.fulfill(
         kandidatMangler
-          ? { status: 404, json: { message: 'Kandidaten finnes ikke' } }
+          ? {
+              status: 404,
+              json: problemDetails(404, 'Kandidaten finnes ikke'),
+            }
           : { json: kandidat },
       );
     },
@@ -133,10 +152,10 @@ for (const arkivert of [false, true]) {
         modal.fjernKandidat();
         return route.fulfill({
           status: 400,
-          json: {
-            message:
-              'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
-          },
+          json: problemDetails(
+            400,
+            'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
+          ),
         });
       });
 
@@ -197,10 +216,10 @@ for (const arkivert of [false, true]) {
         modal.fjernKandidat();
         return route.fulfill({
           status: 400,
-          json: {
-            message:
-              'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
-          },
+          json: problemDetails(
+            400,
+            'Kandidat TEST-KANDIDAT finnes ikke i arbeidsgivers kandidatliste',
+          ),
         });
       });
 
@@ -225,7 +244,10 @@ for (const arkivert of [false, true]) {
         const sidefeil: Error[] = [];
         page.on('pageerror', (error) => sidefeil.push(error));
         await page.route(arkivertEndepunkt, (route) =>
-          route.fulfill({ status, json: { message: 'Syntetisk feil' } }),
+          route.fulfill({
+            status,
+            json: problemDetails(status, 'Syntetisk feil'),
+          }),
         );
         const modal = await åpneModal(page, arkivert);
         const listekallFør = modal.antallListekall();
