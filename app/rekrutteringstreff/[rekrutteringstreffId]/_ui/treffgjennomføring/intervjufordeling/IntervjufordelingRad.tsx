@@ -119,6 +119,7 @@ const IntervjufordelingRad: FC<Props> = ({
           className='min-w-0 flex-1'
         >
           <DraOgSlippHåndtak
+            horisontalIkonRetning
             deaktivert={lagrer}
             onDragStart={(event) =>
               drag.startDrag(

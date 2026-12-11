@@ -1,13 +1,14 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { DragVerticalIcon } from '@navikt/aksel-icons';
+import { DragHorizontalIcon, DragVerticalIcon } from '@navikt/aksel-icons';
 import type { DragEventHandler, FC } from 'react';
 
 interface Props {
   deaktivert?: boolean;
   onDragStart: DragEventHandler<HTMLSpanElement>;
   onDragEnd: DragEventHandler<HTMLSpanElement>;
+  horisontalIkonRetning?: boolean;
 }
 
 /**
@@ -20,6 +21,7 @@ const DraOgSlippHåndtak: FC<Props> = ({
   deaktivert = false,
   onDragStart,
   onDragEnd,
+  horisontalIkonRetning = false,
 }) => (
   <span
     aria-hidden
@@ -31,7 +33,11 @@ const DraOgSlippHåndtak: FC<Props> = ({
       deaktivert ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing',
     )}
   >
-    <DragVerticalIcon aria-hidden />
+    {horisontalIkonRetning ? (
+      <DragHorizontalIcon fontSize={'1.5rem'} aria-hidden />
+    ) : (
+      <DragVerticalIcon fontSize={'1.5rem'} aria-hidden />
+    )}
   </span>
 );
 
