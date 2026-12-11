@@ -119,6 +119,8 @@ const IntervjufordelingRad: FC<Props> = ({
           className='min-w-0 flex-1'
         >
           <DraOgSlippHåndtak
+            horisontalIkonRetning
+            className='gap-2'
             deaktivert={lagrer}
             onDragStart={(event) =>
               drag.startDrag(
@@ -128,10 +130,11 @@ const IntervjufordelingRad: FC<Props> = ({
               )
             }
             onDragEnd={drag.avsluttDrag}
-          />
-          <BodyShort weight='semibold' className='min-w-0 flex-1'>
-            <AvkortetTekst>{navn}</AvkortetTekst>
-          </BodyShort>
+          >
+            <BodyShort as='span' weight='semibold' className='min-w-0 flex-1'>
+              <AvkortetTekst>{navn}</AvkortetTekst>
+            </BodyShort>
+          </DraOgSlippHåndtak>
           {konfliktTekst && (
             <Tooltip content={konfliktTekst} describesChild>
               <span
