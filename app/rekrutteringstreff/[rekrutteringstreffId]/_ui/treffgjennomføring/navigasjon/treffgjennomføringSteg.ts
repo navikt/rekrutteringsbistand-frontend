@@ -43,6 +43,15 @@ export const hentNåddSteg = (
   treffgjennomføring: TreffgjennomføringDTO,
 ): number => STEG[treffgjennomføring.gjeldendeSteg];
 
+/**
+ * Møteoppsettet (starttid og varighet) er lagret. Backend flytter `gjeldendeSteg`
+ * til ROM første gang møteoppsettet lagres. Romfordelingen alene er ikke nok,
+ * siden den starter allerede ved første registrerte oppmøte på WorkOp-treff.
+ */
+export const erMøteoppsettLagret = (
+  treffgjennomføring: TreffgjennomføringDTO,
+): boolean => hentNåddSteg(treffgjennomføring) >= STEG.ROM;
+
 export const erStegTilgjengelig = (
   steg: number,
   treffgjennomføring: TreffgjennomføringDTO,
@@ -65,7 +74,9 @@ export const erStegTilgjengelig = (
     case STEG.ROM:
       return harMøtt;
     case STEG.INTERESSE:
-      return erWorkOp ? harRom : harMøtt;
+      return erWorkOp
+        ? harRom && erMøteoppsettLagret(treffgjennomføring)
+        : harMøtt;
     case STEG.FORDELING:
     case STEG.VURDERING:
       return harInteresse;

@@ -2,6 +2,7 @@
 
 import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import DraOgSlippHåndtak from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/DraOgSlippHåndtak';
+import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { AvkortetTekst } from '@/components/AvkortetTekst';
 import { ArrowRightLeftIcon } from '@navikt/aksel-icons';
 import {
@@ -88,7 +89,7 @@ const Jobbsøkerrad: FC<JobbsøkerProps> = ({
                   romhandlinger.onFlytt(personTreffId, målromnummer)
                 }
               >
-                Rom {målromnummer}
+                {romvisning(målromnummer)}
               </ActionMenu.Item>
             ))}
           </ActionMenu.Group>
@@ -125,7 +126,7 @@ const Romkort: FC<Props> = ({
   const hode = (
     <VStack gap='space-4'>
       <Heading id={headingId} level='4' size='xsmall'>
-        Rom {romdata.romnummer}
+        {romvisning(romdata.romnummer)}
       </Heading>
       {startarbeidsgiver && (
         <BodyShort

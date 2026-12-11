@@ -11,6 +11,8 @@
  * | ------------------------- | --------------------------------------------- |
  * | fordelIntervjuerForenklet | matching/Intervjufordeler.fordel               |
  * | oppdaterRomEtterOppmøte   | møteplan/Romfordeler.oppdaterEtterOppmøte      |
+ * | startRomfordeling         | jobbsoker/oppmøte/OppmøteService               |
+ * | fjernRomVedSletting       | arbeidsgiver/ArbeidsgiverService (sletting)    |
  * | lagArbeidsgiverRotasjon   | møteplan/MøteplanService.opprettMøteplan       |
  * | toggleOppmøte             | jobbsoker/oppmøte/OppmøteService               |
  * | tildelDeltakernummer      | jobbsoker/oppmøte/OppmøteRepository            |
@@ -143,6 +145,24 @@ export const lagArbeidsgiverRotasjon = (
     førsteRomnummer: indeks + 1,
   }));
 
+/**
+ * På WorkOp-treff med minst én arbeidsgiver starter romfordelingen ved første
+ * registrerte oppmøte, ikke når møteoppsettet lagres. Alle fremmøtte fordeles
+ * jevnt, og arbeidsgiverne får hvert sitt startrom.
+ */
+export const startRomfordeling = (
+  oppmøte: string[],
+  antallRom: number,
+  arbeidsgiverTreffIder: string[],
+): Pick<TreffgjennomføringDTO, 'rom' | 'arbeidsgiverRekkefølge'> => ({
+  rom: fordelJobbsøkerePåRom(oppmøte, antallRom),
+  arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(arbeidsgiverTreffIder),
+});
+
+/**
+ * Fjerner dem som ikke lenger er møtt, og legger nye fremmøtte i rommet med
+ * færrest jobbsøkere. Ved likt antall velges laveste romnummer.
+ */
 export const oppdaterRomEtterOppmøte = (
   eksisterendeRom: RomDTO[],
   oppmøte: string[],
@@ -169,13 +189,51 @@ export const oppdaterRomEtterOppmøte = (
     if (alleredeFordelt.has(personTreffId)) continue;
 
     const romMedFærrest = oppdaterteRom.reduce((minsteRom, rom) =>
-      rom.jobbsøkere.length < minsteRom.jobbsøkere.length ? rom : minsteRom,
+      rom.jobbsøkere.length < minsteRom.jobbsøkere.length ||
+      (rom.jobbsøkere.length === minsteRom.jobbsøkere.length &&
+        rom.romnummer < minsteRom.romnummer)
+        ? rom
+        : minsteRom,
     );
     romMedFærrest.jobbsøkere.push(personTreffId);
     alleredeFordelt.add(personTreffId);
   }
 
   return oppdaterteRom;
+};
+
+/**
+ * Sletting av en arbeidsgiver: startrommet fjernes, og romnumrene over blir
+ * ett lavere. Før møteoppsettet er lagret kan rommet ha personer. De fordeles
+ * da på rommet med færrest personer (laveste romnummer ved likt). Finnes
+ * ingen andre rom, havner alle i rom 1. Etter lagring er rommet alltid tomt,
+ * fordi slettingen ellers avvises.
+ */
+export const fjernRomVedSletting = (
+  eksisterendeRom: RomDTO[],
+  romnummer: number,
+): RomDTO[] => {
+  const fjernet = eksisterendeRom.find((rom) => rom.romnummer === romnummer);
+  const gjenstående = eksisterendeRom
+    .filter((rom) => rom.romnummer !== romnummer)
+    .map((rom) => ({
+      romnummer: rom.romnummer > romnummer ? rom.romnummer - 1 : rom.romnummer,
+      jobbsøkere: [...rom.jobbsøkere],
+    }));
+  const personer = fjernet?.jobbsøkere ?? [];
+  if (gjenstående.length === 0) return [{ romnummer: 1, jobbsøkere: personer }];
+
+  for (const personTreffId of personer) {
+    const romMedFærrest = gjenstående.reduce((minsteRom, rom) =>
+      rom.jobbsøkere.length < minsteRom.jobbsøkere.length ||
+      (rom.jobbsøkere.length === minsteRom.jobbsøkere.length &&
+        rom.romnummer < minsteRom.romnummer)
+        ? rom
+        : minsteRom,
+    );
+    romMedFærrest.jobbsøkere.push(personTreffId);
+  }
+  return gjenstående;
 };
 
 export const toggleOppmøte = (

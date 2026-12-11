@@ -1,14 +1,26 @@
 'use client';
 
+import { lagSlettArbeidsgiverFeilmelding } from './slettArbeidsgiverFeilmelding';
 import { ariaDeaktivertKnappKlasse } from '@/components/ui/ariaDeaktivertKnapp';
-import { RekbisError } from '@/util/rekbisError';
 import { TrashIcon, XMarkIcon } from '@navikt/aksel-icons';
-import { Alert, BodyShort, Button, Modal } from '@navikt/ds-react';
+import {
+  Alert,
+  BodyShort,
+  Button,
+  InlineMessage,
+  Modal,
+} from '@navikt/ds-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface SlettArbeidsgiverModalProps {
   navn?: string;
+  /** Vises som advarsel i bekreftelsen, for eksempel når jobbsøkere får nytt rom. */
+  advarsel?: string;
+  /** Rommet arbeidsgiveren starter i. Brukes i feilteksten når jobbsøkere sitter der. */
+  startromnummer?: number;
+  /** Rommene hentes ennå. Slettingen venter til vi vet om noen får nytt romnummer. */
+  henterRom?: boolean;
   loading?: boolean;
   disabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -27,6 +39,9 @@ export interface SlettArbeidsgiverModalProps {
 
 const SlettArbeidsgiverModal = ({
   navn,
+  advarsel,
+  startromnummer,
+  henterRom,
   loading,
   disabled,
   onConfirm,
@@ -62,14 +77,9 @@ const SlettArbeidsgiverModal = ({
       await Promise.resolve(onConfirm());
       closeModal();
     } catch (error) {
-      const slettFeil = RekbisError.ensure(error);
-      setFeil(
-        slettFeil.statuskode === 409
-          ? 'Arbeidsgiveren har deltakere i startrommet eller registreringer i treffgjennomføringen. Flytt deltakerne fra rommet der arbeidsgiveren starter til andre rom, og fjern registreringene før du sletter arbeidsgiveren.'
-          : 'Kunne ikke slette arbeidsgiveren. Prøv igjen senere.',
-      );
+      setFeil(lagSlettArbeidsgiverFeilmelding(error, startromnummer));
     }
-  }, [onConfirm, closeModal]);
+  }, [onConfirm, closeModal, startromnummer]);
 
   const handleCancel = useCallback(() => {
     if (loading) {
@@ -167,7 +177,12 @@ const SlettArbeidsgiverModal = ({
   return (
     <>
       {triggerElement}
-      <Modal ref={modalRef} header={{ heading: 'Slett arbeidsgiver' }}>
+      <Modal
+        ref={modalRef}
+        // Dialogen ligger i en knapperad med whitespace-nowrap, så teksten må få bryte.
+        className='whitespace-normal'
+        header={{ heading: 'Slett arbeidsgiver' }}
+      >
         <Modal.Body>
           {navn && (
             <BodyShort>
@@ -175,6 +190,21 @@ const SlettArbeidsgiverModal = ({
               rekrutteringstreffet?
             </BodyShort>
           )}
+          {/* Statusregionen står fast, slik at skjermlesere leser opp
+              resultatet når hentingen av rommene er ferdig. Bare innholdet byttes. */}
+          <div role='status'>
+            {henterRom ? (
+              <BodyShort size='small' className='mt-4'>
+                Sjekker om noen jobbsøkere får nytt romnummer.
+              </BodyShort>
+            ) : (
+              advarsel && (
+                <InlineMessage status='warning' size='small' className='mt-4'>
+                  {advarsel}
+                </InlineMessage>
+              )
+            )}
+          </div>
           {feil && (
             <Alert variant='error' role='alert' className='mt-4'>
               {feil}
@@ -187,8 +217,8 @@ const SlettArbeidsgiverModal = ({
             data-color='danger'
             variant='primary'
             onClick={handleConfirm}
-            loading={!!loading}
-            disabled={!!loading}
+            loading={!!loading || !!henterRom}
+            disabled={!!loading || !!henterRom}
           >
             Slett
           </Button>

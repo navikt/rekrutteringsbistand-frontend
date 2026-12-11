@@ -4,14 +4,24 @@ import {
   type Treffgjennomføringsregistreringer,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
 import { beskrivRegistreringer } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/beskrivRegistreringer';
+import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { AvkortetTekst } from '@/components/AvkortetTekst';
-import { BodyShort, Box, Checkbox, HStack, Tooltip } from '@navikt/ds-react';
+import {
+  BodyShort,
+  Box,
+  Checkbox,
+  HStack,
+  Tag,
+  Tooltip,
+} from '@navikt/ds-react';
 import { useId } from 'react';
 
 interface Props {
   jobbsøker: JobbsøkerDTO;
   navn: string;
   erMøtt: boolean;
+  /** Rommet jobbsøkeren er fordelt til. Mangler før rommet er kjent, og på treff uten rom. */
+  romnummer?: number;
   registreringer: Treffgjennomføringsregistreringer;
   venter: boolean;
   feil: string | null;
@@ -22,12 +32,17 @@ export default function Oppmøterad({
   jobbsøker,
   navn,
   erMøtt,
+  romnummer,
   registreringer,
   venter,
   feil,
   onToggleOppmøte,
 }: Props) {
   const feilId = useId();
+  const romId = useId();
+  // Mens oppmøtet lagres, kan rommet endre seg. Taggen vises først når svaret er kommet.
+  const visRom = erMøtt && romnummer !== undefined && !venter;
+  const beskrivelser = [visRom && romId, feil && feilId].filter(Boolean);
   const erLåst = erMøtt && harRegistreringer(registreringer);
   const forklaring = erLåst
     ? `Kan ikke fjerne oppmøte fordi jobbsøkeren har ${beskrivRegistreringer(registreringer).join(' og ')}. Nullstill disse først.`
@@ -46,7 +61,9 @@ export default function Oppmøterad({
             : `Registrer oppmøte for ${navn}`
       }
       aria-invalid={Boolean(feil)}
-      aria-describedby={feil ? feilId : undefined}
+      aria-describedby={
+        beskrivelser.length > 0 ? beskrivelser.join(' ') : undefined
+      }
     >
       {forklaring ?? `Registrer oppmøte for ${navn}`}
     </Checkbox>
@@ -75,15 +92,22 @@ export default function Oppmøterad({
           )}
         </div>
         <Box paddingInline='space-0 space-8' className='shrink-0'>
-          {forklaring ? (
-            <Tooltip content={forklaring}>
-              <span tabIndex={0} className='inline-flex'>
-                {avkrysning}
-              </span>
-            </Tooltip>
-          ) : (
-            avkrysning
-          )}
+          <HStack align='center' gap='space-8' wrap={false}>
+            {visRom && (
+              <Tag id={romId} size='small' variant='moderate'>
+                {romvisning(romnummer)}
+              </Tag>
+            )}
+            {forklaring ? (
+              <Tooltip content={forklaring}>
+                <span tabIndex={0} className='inline-flex'>
+                  {avkrysning}
+                </span>
+              </Tooltip>
+            ) : (
+              avkrysning
+            )}
+          </HStack>
         </Box>
       </HStack>
     </Box>

@@ -3,6 +3,7 @@ import { useJobbsøkereForOppmøte } from '@/app/api/rekrutteringstreff/[...slug
 import DatagrunnlagFeil from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/DatagrunnlagFeil';
 import Feilvarsel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Feilvarsel';
 import { lagNavnvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
+import { lagStartromoppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import type {
   StegBasisProps,
   StegLagringProps,
@@ -21,6 +22,7 @@ type Props = StegBasisProps &
   StegLagringProps &
   Pick<StegNavigasjonProps, 'onNeste' | 'nesteErLåstOpp'> & {
     nesteknappTekst: string;
+    erWorkOp: boolean;
   };
 
 const Oppmøte: FC<Props> = ({
@@ -32,6 +34,7 @@ const Oppmøte: FC<Props> = ({
   onNeste,
   nesteErLåstOpp,
   nesteknappTekst,
+  erWorkOp,
 }) => {
   const [side, setSide] = useState(1);
   const jobbsøkereHook = useJobbsøkereForOppmøte(rekrutteringstreffId, side);
@@ -84,6 +87,7 @@ const Oppmøte: FC<Props> = ({
               side={data.side}
               onSidebytte={setSide}
               treffgjennomføring={treffgjennomføringForVisning}
+              erWorkOp={erWorkOp}
               antallMøtt={antallMøtt}
               antallPåmeldte={data.totalt}
               visNavn={visNavn}
@@ -98,7 +102,16 @@ const Oppmøte: FC<Props> = ({
             />
           )}
         </SWRLaster>
-        <DeltakendeArbeidsgivere arbeidsgivere={arbeidsgivere} />
+        <DeltakendeArbeidsgivere
+          arbeidsgivere={arbeidsgivere}
+          startrom={
+            erWorkOp
+              ? lagStartromoppslag(
+                  treffgjennomføringForVisning.arbeidsgiverRekkefølge,
+                )
+              : undefined
+          }
+        />
       </HGrid>
 
       {harLagringsfeil && (
