@@ -375,6 +375,38 @@ test('sletting før møteoppsettet fjerner startrommet og fordeler personene på
   expect(etter.oppmøte).toEqual(før.oppmøte);
 });
 
+for (const { mangler, feil, forbered } of [
+  {
+    mangler: 'fremmøtte',
+    feil: 'Minst én jobbsøker må være registrert møtt',
+    forbered: () => lagre({ oppmøte: [], rom: [] }),
+  },
+  {
+    mangler: 'arbeidsgivere',
+    feil: 'Treffet må ha minst én arbeidsgiver',
+    forbered: () => {
+      arbeidsgiverStore.set(`default:${treffId}`, []);
+      return lagre({
+        rom: [{ romnummer: 1, jobbsøkere: [personTreffId] }],
+      });
+    },
+  },
+]) {
+  test(`første lagring av møteoppsett uten ${mangler} gir 400 uten endringer`, async () => {
+    const før = forbered();
+    const svar = await kall('/treffgjennomforing/moteoppsett', 'PUT', {
+      starttidspunkt: '10:00',
+      varighetPerMøteMinutter: 10,
+    });
+    expect(svar.status).toBe(400);
+    expect(await svar.json()).toMatchObject({ feil });
+    const etter = await hent();
+    expect(etter.gjeldendeSteg).toBe('OPPMØTE');
+    expect(etter.rom).toEqual(før.rom);
+    expect(etter.arbeidsgiverRekkefølge).toEqual(før.arbeidsgiverRekkefølge);
+  });
+}
+
 test('to slettinger på rad fordeler personene etter deltakernummer, ikke etter lagret rekkefølge', async () => {
   lagre({
     oppmøte: ['a', 'b', 'c', 'd', 'e'],

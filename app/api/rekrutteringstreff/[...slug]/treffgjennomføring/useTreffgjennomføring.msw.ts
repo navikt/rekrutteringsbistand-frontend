@@ -314,6 +314,16 @@ export const møteoppsettMSWHandler = putMock(
       );
     }
 
+    // Som `MøteplanService.opprettMøteplan`: første lagring krever fremmøtte og
+    // arbeidsgivere. Ellers lagres ingenting.
+    if (treffgjennomføring.oppmøte.length === 0) {
+      return feilrespons('Minst én jobbsøker må være registrert møtt', 400);
+    }
+    const arbeidsgiverIder = arbeidsgiverIderForTreff(request, treffId);
+    if (arbeidsgiverIder.length === 0) {
+      return feilrespons('Treffet må ha minst én arbeidsgiver', 400);
+    }
+
     // Første lagring beholder fordelingen som ble startet ved oppmøte.
     const romfordeling =
       treffgjennomføring.rom.length > 0
@@ -324,7 +334,7 @@ export const møteoppsettMSWHandler = putMock(
         : startRomfordeling(
             treffgjennomføring.oppmøte,
             treffgjennomføring.antallRom,
-            arbeidsgiverIderForTreff(request, treffId),
+            arbeidsgiverIder,
           );
 
     return HttpResponse.json(
