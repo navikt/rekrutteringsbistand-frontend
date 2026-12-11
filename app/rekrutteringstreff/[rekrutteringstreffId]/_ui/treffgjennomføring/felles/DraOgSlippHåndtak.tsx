@@ -2,42 +2,47 @@
 
 import { cn } from '@/lib/utils';
 import { DragHorizontalIcon, DragVerticalIcon } from '@navikt/aksel-icons';
-import type { DragEventHandler, FC } from 'react';
+import type { DragEventHandler, FC, ReactNode } from 'react';
 
 interface Props {
   deaktivert?: boolean;
   onDragStart: DragEventHandler<HTMLSpanElement>;
   onDragEnd: DragEventHandler<HTMLSpanElement>;
   horisontalIkonRetning?: boolean;
+  children?: ReactNode;
+  className?: string;
 }
 
-/**
- * Håndtak for å dra en person med mus. Skjult for skjermleser, fordi hver rad
- * også har knapper for å flytte uten mus.
- *
- * `size-6` gir en klikkflate på 24 × 24 px rundt ikonet på 18 px (WCAG 2.5.8).
- */
 const DraOgSlippHåndtak: FC<Props> = ({
   deaktivert = false,
   onDragStart,
   onDragEnd,
   horisontalIkonRetning = false,
+  children,
+  className,
 }) => (
   <span
-    aria-hidden
     draggable={!deaktivert}
     onDragStart={onDragStart}
     onDragEnd={onDragEnd}
     className={cn(
-      'inline-flex size-6 shrink-0 items-center justify-center',
+      'inline-flex shrink-0 items-center select-none',
+      children && 'min-w-0 flex-1',
       deaktivert ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing',
+      className,
     )}
   >
-    {horisontalIkonRetning ? (
-      <DragHorizontalIcon fontSize={'1.5rem'} aria-hidden />
-    ) : (
-      <DragVerticalIcon fontSize={'1.5rem'} aria-hidden />
-    )}
+    <span
+      aria-hidden
+      className='inline-flex size-6 shrink-0 items-center justify-center'
+    >
+      {horisontalIkonRetning ? (
+        <DragHorizontalIcon fontSize={'1.5rem'} aria-hidden />
+      ) : (
+        <DragVerticalIcon fontSize={'1.5rem'} aria-hidden />
+      )}
+    </span>
+    {children}
   </span>
 );
 
