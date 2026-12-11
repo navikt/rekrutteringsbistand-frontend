@@ -9,7 +9,10 @@ import type {
   ArbeidsgiverMedBehovDTO,
   LeggTilArbeidsgiverMedBehovDTO,
 } from './useArbeidsgivereMedBehov';
-import { harRegistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
+import {
+  harRegistreringer,
+  tellRegistreringerForArbeidsgiver,
+} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
 import {
   fjernRomVedSletting,
   lagRegistreringshint,
@@ -18,7 +21,6 @@ import {
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
 import { hentEllerOpprettTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockTilstand.msw';
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
-import { harVurderingsinnhold } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/vurdering';
 import { byggMswScopeKey } from '@/app/api/rekrutteringstreff/mswScope';
 import {
   ArbeidsgiversBehovStore,
@@ -194,25 +196,10 @@ export const mockSlettArbeidsgiver = (
   const personerIRom = møteoppsettLagret
     ? (rom.find((rad) => rad.romnummer === romnummer)?.jobbsøkere.length ?? 0)
     : 0;
-  const interesser = gjennomføring.interesser.filter(
-    (rad) => rad.arbeidsgiverTreffId === arbeidsgiverId,
-  ).length;
-  // Backend lagrer én rad per jobbsøker og arbeidsgiver, både for inkluderte
-  // og ekskluderte, og teller radene.
-  const intervjufordelinger = new Set(
-    gjennomføring.intervjufordelinger
-      .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverId)
-      .flatMap((rad) => [
-        ...rad.inkludertePersonTreffIder,
-        ...rad.ekskludertePersonTreffIder,
-      ]),
-  ).size;
-  const vurderinger = gjennomføring.vurderinger.filter(
-    (rad) =>
-      rad.arbeidsgiverTreffId === arbeidsgiverId && harVurderingsinnhold(rad),
-  ).length;
-
-  const registreringer = { interesser, intervjufordelinger, vurderinger };
+  const registreringer = tellRegistreringerForArbeidsgiver(
+    gjennomføring,
+    arbeidsgiverId,
+  );
   if (personerIRom > 0 || harRegistreringer(registreringer)) {
     return {
       status: 409,

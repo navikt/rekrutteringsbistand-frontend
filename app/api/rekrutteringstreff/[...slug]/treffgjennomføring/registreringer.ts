@@ -34,6 +34,34 @@ export const tellRegistreringer = (
   return { interesser, intervjufordelinger, vurderinger };
 };
 
+/**
+ * Teller registreringene til én arbeidsgiver slik backend gjør før sletting
+ * (`RegistreringerRepository.hentForArbeidsgiver`). Backend lagrer én
+ * intervjufordeling per jobbsøker, både inkluderte og ekskluderte, så de
+ * telles per unike jobbsøker.
+ */
+export const tellRegistreringerForArbeidsgiver = (
+  treffgjennomføring: TreffgjennomføringDTO,
+  arbeidsgiverTreffId: string,
+): Treffgjennomføringsregistreringer => ({
+  interesser: treffgjennomføring.interesser.filter(
+    (rad) => rad.arbeidsgiverTreffId === arbeidsgiverTreffId,
+  ).length,
+  intervjufordelinger: new Set(
+    treffgjennomføring.intervjufordelinger
+      .filter((rad) => rad.arbeidsgiverTreffId === arbeidsgiverTreffId)
+      .flatMap((rad) => [
+        ...rad.inkludertePersonTreffIder,
+        ...rad.ekskludertePersonTreffIder,
+      ]),
+  ).size,
+  vurderinger: treffgjennomføring.vurderinger.filter(
+    (rad) =>
+      rad.arbeidsgiverTreffId === arbeidsgiverTreffId &&
+      harVurderingsinnhold(rad),
+  ).length,
+});
+
 export const harRegistreringer = (
   registreringer: Treffgjennomføringsregistreringer,
 ): boolean =>

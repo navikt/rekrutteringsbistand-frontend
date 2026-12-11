@@ -447,8 +447,8 @@ test('to slettinger på rad fordeler personene etter deltakernummer, ikke etter 
   expect(romFor(await hent())).toEqual({ a: 1, c: 1, b: 2, d: 2, e: 3 });
 });
 
-test('etter lagret møteoppsett advarer slettingen om ny nummerering, men ikke når startrommet sperrer', () => {
-  const data = lagTreffgjennomføring({
+test('etter lagret møteoppsett advarer slettingen om ny nummerering, men ikke når startrommet eller registreringer sperrer', async () => {
+  const romfordeling: Partial<TreffgjennomføringDTO> = {
     antallRom: 3,
     gjeldendeSteg: 'ROM',
     oppmøte: ['a', 'b'],
@@ -464,12 +464,38 @@ test('etter lagret møteoppsett advarer slettingen om ny nummerering, men ikke n
     arbeidsgiverRekkefølge: lagArbeidsgiverRotasjon(
       arbeidsgiverIder.slice(0, 3),
     ),
+  };
+  const slettes = arbeidsgiverIder[1];
+
+  // Arbeidsgiveren har en interesse, så backend avviser slettingen med 409.
+  // Da bytter ingen rom, og advarselen vises ikke.
+  const medInteresse = lagre({
+    ...romfordeling,
+    interesser: [{ personTreffId: 'b', arbeidsgiverTreffId: slettes }],
   });
-  // Tomt Rom 2 fjernes, og b går fra Rom 3 til Rom 2.
-  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[1])).toBe(true);
-  // a sitter i Rom 1, så backend avviser slettingen med 409.
-  expect(fårJobbsøkereNyttRomVedSletting(data, arbeidsgiverIder[0])).toBe(
-    false,
+  expect(fårJobbsøkereNyttRomVedSletting(medInteresse, slettes)).toBe(false);
+  const avvist = await kall(`/arbeidsgiver/${slettes}`, 'DELETE');
+  expect(avvist.status).toBe(409);
+  expect(await avvist.json()).toMatchObject({
+    title: 'ArbeidsgiverKanIkkeSlettesException',
+    personerIRom: 0,
+    interesser: 1,
+    intervjufordelinger: 0,
+    vurderinger: 0,
+  });
+  expect(await hent()).toEqual(medInteresse);
+
+  // a sitter i Rom 1, så backend avviser slettingen av den første med 409.
+  const utenInteresse = lagre(romfordeling);
+  expect(
+    fårJobbsøkereNyttRomVedSletting(utenInteresse, arbeidsgiverIder[0]),
+  ).toBe(false);
+  // Uten interesse fjernes tomt Rom 2, og b går fra Rom 3 til Rom 2.
+  expect(fårJobbsøkereNyttRomVedSletting(utenInteresse, slettes)).toBe(true);
+  expect((await kall(`/arbeidsgiver/${slettes}`, 'DELETE')).status).toBe(204);
+  const etter = await hent();
+  expect(etter.rom.find((rom) => rom.jobbsøkere.includes('b'))?.romnummer).toBe(
+    2,
   );
 });
 

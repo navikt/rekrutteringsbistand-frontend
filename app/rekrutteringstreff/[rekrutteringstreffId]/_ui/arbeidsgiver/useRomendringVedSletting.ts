@@ -25,6 +25,8 @@ export const ukjentRomendringVedSlettingTekst =
  * Tilstandene sjekkes i denne rekkefølgen: en henting som pågår
  * (`henterRom`), deretter feil (advarsel om at romnumrene kan endres), og til
  * slutt kjente rom (advarsel bare når noen faktisk får nytt romnummer).
+ * Har arbeidsgiveren registreringer, avviser backend slettingen, og da vises
+ * ingen advarsel. Bekreftelsen sender likevel DELETE, og backend avgjør.
  */
 export const useRomendringVedSletting = ({
   rekrutteringstreffId,

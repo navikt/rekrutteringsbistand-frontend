@@ -1,3 +1,7 @@
+import {
+  harRegistreringer,
+  tellRegistreringerForArbeidsgiver,
+} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
 import type {
   ArbeidsgiverRotasjonDTO,
   RomDTO,
@@ -102,8 +106,12 @@ const romnumreEtterSletting = (
  * får ett lavere nummer. Det gjelder også etter at møteoppsettet er lagret.
  * Sant når minst én jobbsøker da får et annet romnummer enn før.
  *
- * Etter lagring avviser backend slettingen (409) når det sitter jobbsøkere i
- * startrommet. Da vises feilen i stedet for advarselen.
+ * Ingen jobbsøker bytter rom når backend avviser slettingen (409), så da gir
+ * funksjonen usann og dialogen viser feilen i stedet for advarselen. Backend
+ * avviser når arbeidsgiveren har registreringer (interesser,
+ * intervjufordelinger eller vurderinger), og etter lagret møteoppsett også når
+ * det sitter jobbsøkere i startrommet. Det er fortsatt backend som avgjør
+ * slettingen.
  */
 export const fårJobbsøkereNyttRomVedSletting = (
   treffgjennomføring: TreffgjennomføringDTO | undefined,
@@ -118,6 +126,15 @@ export const fårJobbsøkereNyttRomVedSletting = (
     treffgjennomføring.rom.find((rom) => rom.romnummer === startrom)?.jobbsøkere
       .length ?? 0;
   if (erMøteoppsettLagret(treffgjennomføring) && personerIStartrommet > 0)
+    return false;
+  if (
+    harRegistreringer(
+      tellRegistreringerForArbeidsgiver(
+        treffgjennomføring,
+        arbeidsgiverTreffId,
+      ),
+    )
+  )
     return false;
   const etter = romnumreEtterSletting(treffgjennomføring, startrom);
   return [...lagRomoppslag(treffgjennomføring.rom)].some(
