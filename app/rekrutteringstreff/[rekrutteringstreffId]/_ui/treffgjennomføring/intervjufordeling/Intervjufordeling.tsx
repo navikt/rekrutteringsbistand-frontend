@@ -77,7 +77,7 @@ const Intervjufordeling: FC<Props> = ({
     fordelinger,
   );
 
-  const { navnPåJobbsøker, initialerPåJobbsøker } = useMemo(
+  const { navnPåJobbsøker } = useMemo(
     () => lagJobbsøkeroppslag(jobbsøkere, treffgjennomføring),
     [jobbsøkere, treffgjennomføring],
   );
@@ -216,7 +216,7 @@ const Intervjufordeling: FC<Props> = ({
       <IntervjufordelingUtskrift
         åpen={visUtskrift}
         fordelinger={utskriftsfordelinger}
-        initialerPåJobbsøker={initialerPåJobbsøker}
+        navnPåJobbsøker={navnPåJobbsøker}
         onLukk={() => setVisUtskrift(false)}
       />
     </VStack>

@@ -6,6 +6,8 @@ import { StillingsDataDTO } from '@/app/api/stilling/rekrutteringsbistandstillin
 import { RekrutteringsbistandStillingSchemaDTO } from '@/app/api/stillings-sok/schema/rekrutteringsbistandStillingSchema.zod';
 import { useSWRPost } from '@/app/api/useSWRPost';
 import { KandidatlisteSortering } from '@/app/stilling/[stillingsId]/kandidatliste/_ui/KandidatlisteFilter/KandidatlisteFilterContext';
+import { Roller } from '@/components/tilgangskontroll/roller';
+import { useApplikasjonContext } from '@/providers/ApplikasjonContext';
 import { useSWRConfig } from 'swr';
 
 function mapSortering(sortering: string): {
@@ -104,8 +106,11 @@ export const useKandidlisteKandidater = (
     visSlettede = false,
   } = options;
 
+  const { harRolle } = useApplikasjonContext();
+
   const kanHenteKandidater: boolean = Boolean(
     erEier &&
+    harRolle([Roller.AD_GRUPPE_REKRUTTERINGSBISTAND_ARBEIDSGIVERRETTET]) &&
     stillingsData?.stilling.uuid &&
     stillingsData?.stilling?.publishedByAdmin,
   );

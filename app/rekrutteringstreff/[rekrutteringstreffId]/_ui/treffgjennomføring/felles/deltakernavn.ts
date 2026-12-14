@@ -25,21 +25,6 @@ export const formaterDeltakernavn = (
   return fornavn || etternavn || fallback;
 };
 
-export const formaterDeltakerinitialer = (
-  fornavn: string | null | undefined,
-  etternavn: string | null | undefined,
-  fallback = '',
-): string => {
-  const deler = [fornavn, etternavn]
-    .filter((navn): navn is string => Boolean(navn && navn.trim().length > 0))
-    .flatMap((navn) => navn.trim().split(/[\s-]+/))
-    .map((del) => del[0]?.toUpperCase())
-    .filter(Boolean);
-
-  if (deler.length === 0) return fallback;
-  return deler.join('');
-};
-
 interface DeltakerMedNavn {
   personTreffId: string;
   fornavn: string | null;
@@ -60,21 +45,6 @@ export const lagNavnvisning = (treffgjennomføring: Deltakernummergrunnlag) => {
   };
 };
 
-const lagInitialvisning = (treffgjennomføring: Deltakernummergrunnlag) => {
-  const nummerPerPerson = lagDeltakernummeroppslag(treffgjennomføring);
-
-  return (deltaker: DeltakerMedNavn, fallback = ''): string => {
-    const initialer = formaterDeltakerinitialer(
-      deltaker.fornavn,
-      deltaker.etternavn,
-      fallback,
-    );
-    const nummer = nummerPerPerson.get(deltaker.personTreffId);
-    if (nummer === undefined) return initialer;
-    return initialer ? `${nummer}. ${initialer}` : `${nummer}.`;
-  };
-};
-
 export type Navnvisning = ReturnType<typeof lagNavnvisning>;
 
 export const lagJobbsøkeroppslag = (
@@ -85,18 +55,11 @@ export const lagJobbsøkeroppslag = (
     jobbsøkere.map((jobbsøker) => [jobbsøker.personTreffId, jobbsøker]),
   );
   const visNavn = lagNavnvisning(treffgjennomføring);
-  const visInitialer = lagInitialvisning(treffgjennomføring);
 
   return {
     navnPåJobbsøker: (personTreffId: string) => {
       const jobbsøker = jobbsøkerePerId.get(personTreffId);
       return jobbsøker ? visNavn(jobbsøker, personTreffId) : 'Ukjent jobbsøker';
-    },
-    initialerPåJobbsøker: (personTreffId: string) => {
-      const jobbsøker = jobbsøkerePerId.get(personTreffId);
-      return jobbsøker
-        ? visInitialer(jobbsøker, personTreffId)
-        : 'Ukjent jobbsøker';
     },
   };
 };

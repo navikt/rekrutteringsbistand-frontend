@@ -29,7 +29,7 @@ const settOppStillingstest = async (
     await route.fulfill({ json: route.request().postDataJSON() });
   });
   await page.route(kandidatStatusUrl, async (route) => {
-    await route.fulfill({ status: 200, json: { status: 'ok' } });
+    await route.fulfill({ status: 204 });
   });
 };
 

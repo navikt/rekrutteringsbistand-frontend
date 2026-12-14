@@ -23,7 +23,7 @@ import { useState, type FC } from 'react';
 
 type Props = Pick<StegBasisProps, 'treffgjennomføring' | 'arbeidsgivere'> & {
   rom: RomDTO[];
-  initialerPåJobbsøker: (personTreffId: string) => string;
+  navnPåJobbsøker: (personTreffId: string) => string;
   deaktivert: boolean;
 };
 
@@ -31,7 +31,7 @@ const Arbeidsgiverrotasjon: FC<Props> = ({
   treffgjennomføring,
   arbeidsgivere,
   rom,
-  initialerPåJobbsøker,
+  navnPåJobbsøker,
   deaktivert,
 }) => {
   const [utskrift, setUtskrift] = useState<Utskriftsvariant>(null);
@@ -126,7 +126,7 @@ const Arbeidsgiverrotasjon: FC<Props> = ({
           ),
         )}
         rom={rom}
-        initialerForJobbsøker={initialerPåJobbsøker}
+        navnForJobbsøker={navnPåJobbsøker}
         navnForArbeidsgiver={navnPåArbeidsgiver}
         onLukk={() => setUtskrift(null)}
       />

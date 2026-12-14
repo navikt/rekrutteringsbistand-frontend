@@ -18,9 +18,10 @@ export interface DelMedKandidatProps {
 
 export const postDelMedArbeidsgiver = async (
   props: DelMedKandidatProps,
-): Promise<unknown> =>
+): Promise<void> => {
   await postApi(delMedArbeidsgiverEndepunkt(props.kandidatlisteId), {
     epostMottakere: props.mailadresser,
     kandidater: props.kandidatnummerListe,
     navKontor: props.navKontor,
   });
+};

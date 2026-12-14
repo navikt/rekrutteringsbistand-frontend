@@ -230,7 +230,7 @@ export default function FremdriftspanelRedigering({ setForhåndsvis }: Props) {
       // Sted
       {
         id: 'arbeidssted',
-        label: 'Adresse, og/eller land, fylke, eller kommune',
+        label: 'Adresse, fylke eller kommune',
         group: 'Sted',
         isDone: (d) => {
           const steder = d.stilling?.locationList ?? [];

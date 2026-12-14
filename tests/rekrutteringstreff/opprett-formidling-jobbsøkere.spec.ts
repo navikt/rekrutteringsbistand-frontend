@@ -38,7 +38,7 @@ async function fyllUtSteg2MedGyldigeVerdier(modal: Locator) {
 
   // Sted — legg til en kommune
   await modal
-    .getByRole('button', { name: 'Legg til land, fylke eller kommune' })
+    .getByRole('button', { name: 'Legg til fylke eller kommune' })
     .click();
   const stedCombobox = modal.locator('input[role="combobox"]').last();
   await stedCombobox.fill('oslo');

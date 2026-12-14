@@ -33,6 +33,7 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
     const format = (navn: string, label: string) =>
       `${storForbokstavString(navn)} (${label})`;
 
+    // Land tilbys ikke som valg, men eksisterende land kan fortsatt fjernes
     return [
       ...geografi.data
         .filter(
@@ -48,13 +49,6 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
             g.navn.toLowerCase().includes(lower),
         )
         .map((f) => format(f.navn, 'fylke')),
-      ...geografi.data
-        .filter(
-          (g) =>
-            g.type === GeografiType.LAND &&
-            g.navn.toLowerCase().includes(lower),
-        )
-        .map((l) => format(l.navn, 'land')),
     ];
   }, [søkeTekst, geografi.data]);
 
@@ -84,8 +78,12 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
           v.municipal === lokasjon.lokasjon.kommune;
         const isCounty =
           lokasjon?.lokasjon.fylke && v.county === lokasjon.lokasjon.fylke;
+        // Kommuner og fylker har også land satt, så de må ikke matche et land
         const isCountry =
-          lokasjon?.lokasjon.land && v.country === lokasjon.lokasjon.land;
+          !!lokasjon?.lokasjon.land &&
+          !v.municipal &&
+          !v.county &&
+          v.country?.toLowerCase() === lokasjon.lokasjon.land.toLowerCase();
 
         if (type.toLowerCase() === 'kommune') return isMunicipal;
         if (type.toLowerCase() === 'fylke') return isCounty;
@@ -121,7 +119,7 @@ const VelgKommuneFylkeEllerLand: FC<VelgKommuneFylkeEllerLandProps> = ({
         handleValgtVerdi(option, isSelected)
       }
       label=''
-      description='Du kan velge flere kommuner, fylker eller land'
+      description='Du kan velge flere kommuner eller fylker'
       options={muligeValg}
       isMultiSelect
     />

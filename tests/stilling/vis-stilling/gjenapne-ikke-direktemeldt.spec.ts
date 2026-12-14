@@ -44,11 +44,7 @@ test.describe('Gjenåpne – ekstern stilling (ikke DIR)', () => {
         if (postData) {
           statusKallBody = JSON.parse(postData);
         }
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ status: 'ok' }),
-        });
+        await route.fulfill({ status: 204 });
       },
     );
 
@@ -139,11 +135,7 @@ test.describe('Gjenåpne – direktemeldt stilling (DIR)', () => {
       '**/api/kandidat/veileder/kandidatlister/*/status',
       async (route) => {
         statusKallMottatt = true;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ status: 'ok' }),
-        });
+        await route.fulfill({ status: 204 });
       },
     );
 
@@ -208,11 +200,7 @@ test.describe('Fullfør etterregistrering – direktemeldt (DIR)', () => {
       '**/api/kandidat/veileder/kandidatlister/*/status',
       async (route) => {
         statusKallMottatt = true;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ status: 'ok' }),
-        });
+        await route.fulfill({ status: 204 });
       },
     );
 
