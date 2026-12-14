@@ -230,6 +230,51 @@ export const testTilgangskontroll = (rolle: Roller) => {
       }
     });
 
+    test('Etterregistrering – Jobbsøkere-fane kun for arbeidsgiverrettet', async ({
+      page,
+    }) => {
+      test.skip(MODIA, 'Modia har ikke tilgang til etterregistrering');
+      await gotoApp(page, '/etterregistrering/etterregistrering');
+      await expect(
+        page.getByRole('tab', { name: 'Om stillingen' }),
+      ).toBeVisible();
+
+      const jobbsøkereFane = page.getByRole('tab', { name: 'Jobbsøkere' });
+      if (ARBEIDSGIVERRETTET) {
+        await expect(jobbsøkereFane).toBeVisible();
+      }
+      if (JOBBSOKERRETTET) {
+        await expect(jobbsøkereFane).toBeHidden();
+      }
+    });
+
+    test('Etterregistrering – henter kandidatliste kun for arbeidsgiverrettet', async ({
+      page,
+    }) => {
+      test.skip(MODIA, 'Modia har ikke tilgang til etterregistrering');
+      const kandidatlisteKall: string[] = [];
+      page.on('request', (request) => {
+        if (
+          /\/veileder\/stilling\/[^/]+\/kandidater(\?|$)/.test(request.url())
+        ) {
+          kandidatlisteKall.push(request.url());
+        }
+      });
+
+      await gotoApp(page, '/etterregistrering/etterregistrering');
+      await expect(
+        page.getByRole('tab', { name: 'Om stillingen' }),
+      ).toBeVisible();
+      await page.waitForLoadState('networkidle');
+
+      if (ARBEIDSGIVERRETTET) {
+        expect(kandidatlisteKall.length).toBeGreaterThan(0);
+      }
+      if (JOBBSOKERRETTET) {
+        expect(kandidatlisteKall).toEqual([]);
+      }
+    });
+
     test('Rekrutteringstreff – oversikt tilgjengelig', async ({ page }) => {
       await gotoApp(page, '/rekrutteringstreff');
 

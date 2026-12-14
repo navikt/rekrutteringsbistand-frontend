@@ -41,7 +41,7 @@ const RomOgRotasjon: FC<Props> = ({
 }) => {
   const [visFordelPåNytt, setVisFordelPåNytt] = useState(false);
   const [lagrerMøteoppsett, setLagrerMøteoppsett] = useState(false);
-  const { navnPåJobbsøker, initialerPåJobbsøker } = useMemo(
+  const { navnPåJobbsøker } = useMemo(
     () => lagJobbsøkeroppslag(jobbsøkere, treffgjennomføring),
     [jobbsøkere, treffgjennomføring],
   );
@@ -160,7 +160,7 @@ const RomOgRotasjon: FC<Props> = ({
         treffgjennomføring={treffgjennomføring}
         arbeidsgivere={arbeidsgivere}
         rom={treffgjennomføring.rom}
-        initialerPåJobbsøker={initialerPåJobbsøker}
+        navnPåJobbsøker={navnPåJobbsøker}
         deaktivert={lagrer}
       />
 

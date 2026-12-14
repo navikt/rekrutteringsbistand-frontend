@@ -55,15 +55,17 @@ const Jobbsøkerrad: FC<JobbsøkerProps> = ({
       className='min-w-0 flex-1'
     >
       <DraOgSlippHåndtak
+        className='gap-0.5'
         deaktivert={romhandlinger.deaktivert}
         onDragStart={(event) =>
           romhandlinger.onDraStart(event, personTreffId, romnummer)
         }
         onDragEnd={romhandlinger.onDraSlutt}
-      />
-      <BodyShort size='small' className='min-w-0 flex-1'>
-        <AvkortetTekst>{navn}</AvkortetTekst>
-      </BodyShort>
+      >
+        <BodyShort as='span' size='small' className='min-w-0 flex-1'>
+          <AvkortetTekst>{navn}</AvkortetTekst>
+        </BodyShort>
+      </DraOgSlippHåndtak>
     </HStack>
     {andreRomnumre.length > 0 && (
       <ActionMenu>

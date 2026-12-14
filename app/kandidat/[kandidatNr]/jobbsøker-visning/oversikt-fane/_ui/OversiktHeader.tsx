@@ -10,7 +10,7 @@ import {
   PersonIcon,
   PhoneIcon,
 } from '@navikt/aksel-icons';
-import { Heading } from '@navikt/ds-react';
+import { CopyButton, Heading } from '@navikt/ds-react';
 import { differenceInYears } from 'date-fns';
 
 export default function OversiktHeader() {
@@ -21,12 +21,20 @@ export default function OversiktHeader() {
         {kandidatData.fornavn} {kandidatData.etternavn}
       </Heading>
 
-      <div className='flex flex-wrap gap-4'>
-        <TekstMedIkon
-          ikon={<CandleIcon aria-hidden />}
-          tekst={`Født ${formaterNorskDato({ dato: kandidatData.fodselsdato, visning: 'kortMåned' })} (${kandidatData.fodselsdato && differenceInYears(new Date(), kandidatData.fodselsdato)}år)`}
-          subtle={`f.nr. ${kandidatData.fodselsnummer}`}
-        />
+      <div className='flex flex-wrap items-center gap-4'>
+        <div className={'flex flex-row items-center'}>
+          <TekstMedIkon
+            ikon={<CandleIcon aria-hidden />}
+            tekst={`Født ${formaterNorskDato({ dato: kandidatData.fodselsdato, visning: 'kortMåned' })} (${kandidatData.fodselsdato && differenceInYears(new Date(), kandidatData.fodselsdato)}år)`}
+          />
+          <CopyButton
+            copyText={`${kandidatData.fodselsnummer}`}
+            text={`f.nr. ${kandidatData.fodselsnummer}`}
+            activeText='Fødselsnummer kopiert!'
+            iconPosition={'right'}
+            className='text-ax-text-neutral-subtle px-2 py-1 text-left [&_span]:font-normal'
+          />
+        </div>
         <TekstMedIkon
           ikon={<LocationPinIcon aria-hidden />}
           tekst={
