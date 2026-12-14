@@ -191,6 +191,29 @@ test('setter fokus på den flyttede personen etter dra-og-slipp', async ({
   ).toBeFocused();
 });
 
+test('kan dra personen ved å ta tak i navnet', async ({ page }) => {
+  await åpneIntervjufordeling(page);
+  const liste = page.getByRole('list', {
+    name: 'Intervjurekkefølge hos Eksempelbakeriet AS',
+  });
+  await draTil(
+    liste
+      .getByRole('listitem')
+      .filter({ hasText: 'Marius Etternavn01' })
+      .getByText('Marius Etternavn01'),
+    liste.getByRole('listitem').nth(1),
+    async () => {
+      await expect(liste.getByRole('listitem').nth(1)).toContainText(
+        'Marius Etternavn01',
+      );
+    },
+    { x: 20, y: 1 },
+  );
+  await expect(lagringsstatus(page, 'Intervjufordeling')).toContainText(
+    'Lagret',
+  );
+});
+
 test('lar lange navn vises og flyttes uten at knappene blir utilgjengelige', async ({
   page,
 }) => {
