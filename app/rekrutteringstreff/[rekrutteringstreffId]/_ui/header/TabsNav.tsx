@@ -2,10 +2,12 @@
 
 import { RekrutteringstreffTabs } from '../Rekrutteringstreff';
 import { useTreffgjennomføringFane } from '../treffgjennomføring/navigasjon/useTreffgjennomføringFane';
+import { useRekrutteringstreffData } from '../useRekrutteringstreffData';
 import { useRekrutteringstreffArbeidsgivere } from '@/app/api/rekrutteringstreff/[...slug]/arbeidsgivere/useArbeidsgivere';
 import { useFormidlinger } from '@/app/api/rekrutteringstreff/[...slug]/formidling/useFormidlinger';
 import { useJobbsøkere } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkere';
 import { useRekrutteringstreffContext } from '@/app/rekrutteringstreff/_providers/RekrutteringstreffContext';
+import { RekrutteringstreffStatus } from '@/app/rekrutteringstreff/_types/constants';
 import { RekbisError } from '@/util/rekbisError';
 import { Tabs } from '@navikt/ds-react';
 import { FC } from 'react';
@@ -18,6 +20,8 @@ const TabsNav: FC<TabsNavProps> = ({
   visKunOmTreffetOgFormidlinger = false,
 }) => {
   const { rekrutteringstreffId } = useRekrutteringstreffContext();
+  const { treff } = useRekrutteringstreffData();
+  const erUtkast = treff?.status === RekrutteringstreffStatus.UTKAST;
   const { data: jobbsøkereData } = useJobbsøkere(rekrutteringstreffId);
   const jobbsøkereAntall = jobbsøkereData?.totalt ?? 0;
   const { data: arbeidsgivere } =
@@ -42,25 +46,25 @@ const TabsNav: FC<TabsNavProps> = ({
           label={`Jobbsøkere (${jobbsøkereAntall})`}
         />
       )}
-      {!visKunOmTreffetOgFormidlinger && (
+      {!visKunOmTreffetOgFormidlinger && !erUtkast && (
         <Tabs.Tab
           value={RekrutteringstreffTabs.ARBEIDSGIVERE}
           label={`Arbeidsgivere (${arbeidsgivereAntall})`}
         />
       )}
-      {!visKunOmTreffetOgFormidlinger && visTreffgjennomføring && (
+      {!erUtkast && !visKunOmTreffetOgFormidlinger && visTreffgjennomføring && (
         <Tabs.Tab
           value={RekrutteringstreffTabs.TREFFGJENNOMFØRING}
           label='Treffgjennomføring og oppfølging'
         />
       )}
-      {visFormidlinger && (
+      {!erUtkast && visFormidlinger && (
         <Tabs.Tab
           value={RekrutteringstreffTabs.FORMIDLINGER}
           label={`Formidlinger (${formidlingerAntall})`}
         />
       )}
-      {!visKunOmTreffetOgFormidlinger && (
+      {!erUtkast && !visKunOmTreffetOgFormidlinger && (
         <Tabs.Tab value={RekrutteringstreffTabs.HENDELSER} label='Hendelser' />
       )}
     </>

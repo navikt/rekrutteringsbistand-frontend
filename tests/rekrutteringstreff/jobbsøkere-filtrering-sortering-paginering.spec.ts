@@ -208,6 +208,24 @@ test.describe('Fritekst og øvrig filtrering av jobbsøkere', () => {
       page.getByRole('button', { name: 'Inviter (0)' }),
     ).toBeVisible();
   });
+
+  test('Aldersfilter tømmer også markerte jobbsøkere', async ({ page }) => {
+    await page
+      .getByRole('checkbox', { name: /Velg kandidat Etternavn02, Emilie/ })
+      .check();
+    await åpneFilterDropdown(page, 'Aldersgruppe');
+    await page
+      .getByRole('group', { name: 'Aldersgruppe' })
+      .getByRole('checkbox', { name: /^Under 30/ })
+      .check();
+    await lukkDropdown(page, 'Aldersgruppe');
+    await expect(
+      page.getByRole('button', { name: 'Endre intern status (0)' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /^\d+ markert$/ }),
+    ).toHaveCount(0);
+  });
 });
 
 test.describe('Sortering av jobbsøkere', () => {

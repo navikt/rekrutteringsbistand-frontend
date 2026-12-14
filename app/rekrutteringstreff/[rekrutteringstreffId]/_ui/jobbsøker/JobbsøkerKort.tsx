@@ -1,4 +1,7 @@
-import { erValgbarJobbsøker } from './erValgbarJobbsøker';
+import {
+  erValgbarJobbsøker,
+  kanBrukeMassehandlinger,
+} from './erValgbarJobbsøker';
 import { JobbsøkerStatusType } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkerSøk';
 import {
   HendelseDTO,
@@ -12,7 +15,6 @@ import VelgAktuellForTreffStatus from '@/app/rekrutteringstreff/[rekrutteringstr
 import {
   AktuellForTreffStatus,
   JobbsøkerStatus,
-  RekrutteringstreffStatus,
 } from '@/app/rekrutteringstreff/_types/constants';
 import ListeKort from '@/components/layout/ListeKort';
 import WindowAnker, {
@@ -109,8 +111,7 @@ const JobbsøkerKort: FC<JobbsøkerKortProps> = ({
   oppdaterJobbsøkere,
 }) => {
   const [visSlettModal, setVisSlettModal] = useState(false);
-  const harCheckbox =
-    rekrutteringstreffStatus === RekrutteringstreffStatus.PUBLISERT;
+  const harCheckbox = kanBrukeMassehandlinger(rekrutteringstreffStatus);
 
   const windowRef = personTreffAnker(rekrutteringstreffId, personTreffId);
   const lagtTilDatoVisning = formaterLagtTilDato(lagtTilDato);
@@ -126,8 +127,7 @@ const JobbsøkerKort: FC<JobbsøkerKortProps> = ({
         <div className='flex w-full flex-row items-center'>
           <div className='min-w-0 basis-1/6'>
             <div className='flex items-center gap-2'>
-              {rekrutteringstreffStatus ===
-                RekrutteringstreffStatus.PUBLISERT && (
+              {harCheckbox && (
                 <Checkbox
                   className='relative z-10'
                   hideLabel

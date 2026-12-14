@@ -1,5 +1,6 @@
 'use client';
 
+import LeggTilJobbsøkerKnapp from '../LeggTilJobbsøkerKnapp';
 import JobbsøkerSøkChips from './JobbsøkerSøkChips';
 import { useJobbsøkerSøkContext } from './JobbsøkerSøkContext';
 import StatusFilter from './StatusFilter';
@@ -45,7 +46,7 @@ export default function JobbsøkerFilterrad({
 
   return (
     <div>
-      <div className='flex flex-wrap items-center gap-4'>
+      <div className='flex flex-wrap items-start gap-4'>
         <div className='w-full md:w-[15rem]'>
           <Search
             placeholder='Søk i jobbsøkerne'
@@ -85,7 +86,7 @@ export default function JobbsøkerFilterrad({
           </FilterPopoverKomponent>
         </div>
 
-        <div className='ml-auto flex items-center gap-2'>
+        <div className='ml-auto flex flex-1 flex-wrap items-center justify-end gap-2'>
           <div className='md:hidden'>
             <AlleFilterKomponent>
               <AktuellForTreffStatusFilter
@@ -98,6 +99,7 @@ export default function JobbsøkerFilterrad({
               <KontorFilter antallPerKontor={antallPerKontor} />
             </AlleFilterKomponent>
           </div>
+          <LeggTilJobbsøkerKnapp størrelse='small' />
           <SidepanelTrigger
             skjulOver='1280px'
             icon={<SidebarRightIcon aria-hidden />}

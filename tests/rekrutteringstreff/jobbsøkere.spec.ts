@@ -178,7 +178,7 @@ test.describe('Jobbsøkere-fane for publisert treff - handlinger på enkeltjobbs
     ).toBeEnabled();
   });
 
-  test('deaktiverer kandidatmarkering for inviterte jobbsøkere', async ({
+  test('tillater intern status, men ikke invitasjon eller sletting av inviterte', async ({
     page,
   }) => {
     const håkonRad = page
@@ -187,14 +187,17 @@ test.describe('Jobbsøkere-fane for publisert treff - handlinger på enkeltjobbs
     const håkon = håkonRad.getByRole('checkbox', {
       name: 'Velg kandidat Etternavn04, Håkon',
     });
-    await expect(håkon).toBeDisabled();
+    await håkon.check();
 
     await expect(
       page.getByRole('button', { name: 'Inviter (0)' }),
     ).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: 'Marker som møtt (1)' }),
-    ).toHaveCount(0);
+      page.getByRole('button', { name: 'Slett (0)' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Endre intern status (1)' }),
+    ).toBeEnabled();
   });
 
   test('Slett-knapp er deaktivert for jobbsøker som allerede er invitert', async ({

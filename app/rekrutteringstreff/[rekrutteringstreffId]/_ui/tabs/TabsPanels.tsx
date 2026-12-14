@@ -1,6 +1,7 @@
 'use client';
 
 import { RekrutteringstreffTabs } from '../Rekrutteringstreff';
+import RekrutteringstreffUtkastMelding from '../RekrutteringstreffUtkastMelding';
 import Arbeidsgivere from '../arbeidsgiver/Arbeidsgivere';
 import Formidlinger from '../formidling/Formidlinger';
 import Hendelser from '../hendelser/Hendelser';
@@ -20,10 +21,12 @@ import { FC } from 'react';
 
 interface TabsPanelsProps {
   visKunOmTreffetOgFormidlinger?: boolean;
+  kunUtkast?: boolean;
 }
 
 const TabsPanels: FC<TabsPanelsProps> = ({
   visKunOmTreffetOgFormidlinger = false,
+  kunUtkast = false,
 }) => {
   const { rekrutteringstreffId } = useRekrutteringstreffContext();
   const { error: formidlingerError } = useFormidlinger(rekrutteringstreffId);
@@ -42,7 +45,9 @@ const TabsPanels: FC<TabsPanelsProps> = ({
   return (
     <>
       <Fanepanel value={RekrutteringstreffTabs.OM_TREFFET}>
-        {erIkkeEierSomKanFormidle ? (
+        {kunUtkast ? (
+          <RekrutteringstreffUtkastMelding erEier={erTreffEier} />
+        ) : erIkkeEierSomKanFormidle ? (
           <OmTreffetForIkkeEier />
         ) : (
           <>{erTreffEier && <OmTreffetForEier />}</>
@@ -56,24 +61,27 @@ const TabsPanels: FC<TabsPanelsProps> = ({
             </JobbsøkerSøkProvider>
           </Fanepanel>
         )}
-      {!visKunOmTreffetOgFormidlinger && erTreffEier && (
+      {!kunUtkast && !visKunOmTreffetOgFormidlinger && erTreffEier && (
         <Fanepanel value={RekrutteringstreffTabs.ARBEIDSGIVERE}>
           <Arbeidsgivere />
         </Fanepanel>
       )}
-      {!visKunOmTreffetOgFormidlinger &&
+      {!kunUtkast &&
+        !visKunOmTreffetOgFormidlinger &&
         erTreffEier &&
         visTreffgjennomføring && (
           <Fanepanel value={RekrutteringstreffTabs.TREFFGJENNOMFØRING}>
             <Treffgjennomføring />
           </Fanepanel>
         )}
-      {visFormidlinger && (erTreffEier || erIkkeEierSomKanFormidle) && (
-        <Fanepanel value={RekrutteringstreffTabs.FORMIDLINGER}>
-          <Formidlinger />
-        </Fanepanel>
-      )}
-      {!visKunOmTreffetOgFormidlinger && erTreffEier && (
+      {!kunUtkast &&
+        visFormidlinger &&
+        (erTreffEier || erIkkeEierSomKanFormidle) && (
+          <Fanepanel value={RekrutteringstreffTabs.FORMIDLINGER}>
+            <Formidlinger />
+          </Fanepanel>
+        )}
+      {!kunUtkast && !visKunOmTreffetOgFormidlinger && erTreffEier && (
         <Fanepanel value={RekrutteringstreffTabs.HENDELSER}>
           <Hendelser />
         </Fanepanel>
