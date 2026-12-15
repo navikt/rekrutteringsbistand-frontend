@@ -3,7 +3,11 @@ import type { JobbsøkerDTO } from '@/app/api/rekrutteringstreff/[...slug]/jobbs
 import { fordelIntervjuer } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/mutations';
 import Feilvarsel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Feilvarsel';
 import StegHeader from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/StegHeader';
-import { lagNavnvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
+import {
+  lagDeltakernummeroppslag,
+  lagNavnvisning,
+  sammenlignDeltakernummer,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
 import type {
   StegBasisProps,
   StegLagringProps,
@@ -60,12 +64,18 @@ const Interesse: FC<Props> = ({
     () => lagInteresseoversikt(treffgjennomføringForVisning),
     [treffgjennomføringForVisning],
   );
-  // Interesse krever registrert oppmøte. Fått jobb uten oppmøte vises derfor ikke her.
-  const oppmøte = treffgjennomføring.oppmøte;
   const fremmøtte = useMemo(() => {
-    const møtt = new Set(oppmøte);
-    return jobbsøkere.filter((jobbsøker) => møtt.has(jobbsøker.personTreffId));
-  }, [jobbsøkere, oppmøte]);
+    const møtt = new Set(treffgjennomføring.oppmøte);
+    const nummerPerPerson = lagDeltakernummeroppslag(treffgjennomføring);
+    return jobbsøkere
+      .filter((jobbsøker) => møtt.has(jobbsøker.personTreffId))
+      .sort((a, b) =>
+        sammenlignDeltakernummer(
+          nummerPerPerson.get(a.personTreffId),
+          nummerPerPerson.get(b.personTreffId),
+        ),
+      );
+  }, [jobbsøkere, treffgjennomføring]);
 
   // På WorkOp fordeles intervjuene automatisk første gang brukeren går videre.
   const fordelFørsteGang = async () => {
