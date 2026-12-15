@@ -53,21 +53,17 @@ test('Massevalg dedupliserer både innkommende og eksisterende valg og beholder 
   expect(useJobbsøkerValgStore.getState().valgteJobbsøkere).toEqual([]);
 });
 
-test('Massevalg utelater alle statuser bortsett fra LAGT_TIL', () => {
+test('Massevalg tillater inviterte og svarte, men utelater slettede', () => {
   const jobbsøkere = Object.values(JobbsøkerStatus).map((status) =>
     lagJobbsøker(`TEST-${status}`, status),
   );
   useJobbsøkerValgStore.getState().markerFlere(jobbsøkere);
 
-  expect(useJobbsøkerValgStore.getState().valgteJobbsøkere).toEqual([
-    {
-      personTreffId: 'TEST-LAGT_TIL',
-      fødselsnummer: 'TEST-FNR-TEST-LAGT_TIL',
-      fornavn: 'Testperson',
-      etternavn: 'TEST-LAGT_TIL',
-      status: JobbsøkerStatus.LAGT_TIL,
-    },
-  ]);
+  expect(
+    useJobbsøkerValgStore.getState().valgteJobbsøkere.map((j) => j.status),
+  ).toEqual(
+    Object.values(JobbsøkerStatus).filter((s) => s !== JobbsøkerStatus.SLETTET),
+  );
 });
 
 test('Statussynk oppdaterer lagrede valg uten å fjerne andre sider eller legge til umarkerte', () => {
@@ -81,6 +77,7 @@ test('Statussynk oppdaterer lagrede valg uten å fjerne andre sider eller legge 
     {
       ...første,
       status: JobbsøkerStatus.INVITERT,
+      aktuellForTreffStatus: AktuellForTreffStatus.KONTAKTET,
       fornavn: null,
       etternavn: null,
     },
@@ -96,6 +93,7 @@ test('Statussynk oppdaterer lagrede valg uten å fjerne andre sider eller legge 
       fornavn: '',
       etternavn: '',
       status: JobbsøkerStatus.INVITERT,
+      aktuellForTreffStatus: AktuellForTreffStatus.KONTAKTET,
     },
     {
       personTreffId: andre.personTreffId,
@@ -103,6 +101,7 @@ test('Statussynk oppdaterer lagrede valg uten å fjerne andre sider eller legge 
       fornavn: andre.fornavn,
       etternavn: andre.etternavn,
       status: JobbsøkerStatus.LAGT_TIL,
+      aktuellForTreffStatus: AktuellForTreffStatus.VURDERES,
     },
   ]);
 });

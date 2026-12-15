@@ -1,5 +1,5 @@
 import { RekrutteringstreffAPI } from '@/app/api/api-routes';
-import { postApi } from '@/app/api/fetcher';
+import { postApiUtenRetry } from '@/app/api/fetcher';
 import { postMock } from '@/mocks/mockUtils';
 import { logger } from '@navikt/next-logger';
 import { HttpResponse } from 'msw';
@@ -14,7 +14,7 @@ export const inviterJobbsøkere = async (
   personTreffIder: string[],
 ): Promise<void> => {
   try {
-    await postApi(
+    await postApiUtenRetry(
       rekrutteringstreffInviterJobbsøkereEndepunkt(rekrutteringstreffId),
       {
         personTreffIder,
