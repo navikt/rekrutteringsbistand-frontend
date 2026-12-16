@@ -1,3 +1,7 @@
+import type {
+  JobbSøkerDTO,
+  KandidatlisteKandidaterResponseDTO,
+} from '@/app/api/kandidat/schema.zod';
 import { StillingDataSchema } from '@/app/api/stilling/rekrutteringsbistandstilling/[slug]/stilling.dto';
 import { gotoApp } from '@/tests/gotoApp';
 import { slåPåMørkModus } from '@/tests/mørkModus';
@@ -192,6 +196,253 @@ test.describe('Vis stilling', () => {
         page.getByRole('tab', { name: 'Jobbsøkere (300)' }),
       ).toBeVisible();
     });
+
+    for (const { enhet, viewport, mobil } of [
+      {
+        enhet: 'desktop',
+        viewport: { width: 1280, height: 900 },
+        mobil: false,
+      },
+      {
+        enhet: 'mobil',
+        viewport: { width: 375, height: 800 },
+        mobil: true,
+      },
+    ]) {
+      test(`Filtrerer på aldersgruppe på ${enhet}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+
+        const erKandidatlistekall = (request: {
+          method: () => string;
+          url: () => string;
+        }) =>
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/kandidater');
+
+        let fixtureMal: JobbSøkerDTO | undefined;
+        await page.route(
+          /\/veileder\/stilling\/[^/]+\/kandidater(?:\?.*)?$/,
+          async (route) => {
+            const response = await route.fetch();
+            const data =
+              (await response.json()) as KandidatlisteKandidaterResponseDTO;
+            fixtureMal ??= data.kandidatPersoner.find(({ kandidat }) =>
+              Boolean(kandidat),
+            );
+
+            const body = route.request().postDataJSON();
+            if (!body.aldersgruppe?.length && !body.fritekst) {
+              await route.fulfill({ response, json: data });
+              return;
+            }
+
+            if (!fixtureMal?.kandidat) {
+              throw new Error('Mangler synlig kandidat som testfixture');
+            }
+
+            const fixturePersoner = [
+              {
+                gruppe: 'UNDER_30',
+                person: {
+                  ...fixtureMal,
+                  formidlingerAvUsynligKandidat: null,
+                  kandidat: {
+                    ...fixtureMal.kandidat,
+                    kandidatId: 'aldersfilter-under-30',
+                    kandidatnr: 'aldersfilter-under-30',
+                    fornavn: 'Under30Fixture',
+                    etternavn: 'AldersgruppeTest',
+                    fodselsdato: '2000-01-16',
+                    arkivert: false,
+                    arkivertTidspunkt: null,
+                    arkivertAv: null,
+                  },
+                },
+              },
+              {
+                gruppe: 'OVER_30',
+                person: {
+                  ...fixtureMal,
+                  formidlingerAvUsynligKandidat: null,
+                  kandidat: {
+                    ...fixtureMal.kandidat,
+                    kandidatId: 'aldersfilter-over-30',
+                    kandidatnr: 'aldersfilter-over-30',
+                    fornavn: 'Over30Fixture',
+                    etternavn: 'AldersgruppeTest',
+                    fodselsdato: '1996-01-15',
+                    arkivert: false,
+                    arkivertTidspunkt: null,
+                    arkivertAv: null,
+                  },
+                },
+              },
+            ];
+            const grupper = body.aldersgruppe ?? [];
+            const treff =
+              body.fritekst && body.fritekst !== 'AldersgruppeTest'
+                ? []
+                : fixturePersoner
+                    .filter(
+                      ({ gruppe }) =>
+                        grupper.length === 0 || grupper.includes(gruppe),
+                    )
+                    .map(({ person }) => person);
+
+            await route.fulfill({
+              response,
+              json: {
+                ...data,
+                totaltAntallKandidater: treff.length,
+                kandidatPersoner: treff,
+                antallPerKategoriPerFilter: {
+                  ...data.antallPerKategoriPerFilter,
+                  aldersgruppe: {
+                    UNDER_30: 1,
+                    OVER_30: 1,
+                  },
+                },
+              },
+            });
+          },
+        );
+
+        await page.getByRole('tab', { name: /Jobbsøkere/ }).click();
+        const side2Kall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const url = new URL(request.url());
+          return url.searchParams.get('side') === '2';
+        });
+        await page.getByRole('button', { name: 'Neste side' }).click();
+        const side2Forespørsel = await side2Kall;
+        expect(side2Forespørsel.postDataJSON()).toEqual({
+          visSlettede: false,
+        });
+        await expect(page.getByText(/^26-50 av \d+$/)).toBeVisible();
+
+        const velgAldersgruppe = async (label: 'Under 30' | 'Over 30') => {
+          if (mobil) {
+            const panel = page.getByRole('dialog', { name: 'Filtrer' });
+            if (!(await panel.isVisible())) {
+              await page.getByRole('button', { name: 'Filtrer' }).click();
+            }
+            await panel.getByRole('checkbox', { name: label }).check();
+          } else {
+            const checkbox = page.getByRole('checkbox', { name: label });
+            if (!(await checkbox.isVisible())) {
+              await page.getByRole('button', { name: 'Aldersgruppe' }).click();
+            }
+            await checkbox.check();
+          }
+        };
+
+        const under30Kall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const body = request.postDataJSON();
+          return body.aldersgruppe?.length === 1;
+        });
+        await velgAldersgruppe('Under 30');
+        const under30Forespørsel = await under30Kall;
+        expect(new URL(under30Forespørsel.url()).searchParams.get('side')).toBe(
+          '1',
+        );
+        expect(under30Forespørsel.postDataJSON()).toEqual({
+          visSlettede: false,
+          aldersgruppe: ['UNDER_30'],
+        });
+
+        const beggeAldersgrupperKall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const grupper = request.postDataJSON().aldersgruppe;
+          return grupper?.length === 2;
+        });
+        await velgAldersgruppe('Over 30');
+        if (mobil) {
+          const panel = page.getByRole('dialog', { name: 'Filtrer' });
+          await panel.getByRole('button', { name: 'Close' }).click();
+          await expect(panel).toBeHidden();
+        } else {
+          await page.keyboard.press('Escape');
+          await expect(
+            page.getByRole('checkbox', { name: 'Over 30' }),
+          ).toBeHidden();
+        }
+        const beggeAldersgrupperForespørsel = await beggeAldersgrupperKall;
+        expect(beggeAldersgrupperForespørsel.postDataJSON()).toEqual({
+          visSlettede: false,
+          aldersgruppe: ['UNDER_30', 'OVER_30'],
+        });
+        const under30Kandidat = page.getByRole('link', {
+          name: /Under30Fixture/,
+        });
+        const over30Kandidat = page.getByRole('link', {
+          name: /Over30Fixture/,
+        });
+        await expect(under30Kandidat).toBeVisible();
+        await expect(over30Kandidat).toBeVisible();
+
+        const søkefelt = page.getByRole('searchbox', { name: 'Kandidatsøk' });
+        const fixtureSøkKall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const body = request.postDataJSON();
+          return body.fritekst === 'AldersgruppeTest';
+        });
+        await søkefelt.fill('AldersgruppeTest');
+        await søkefelt.press('Enter');
+        const fixtureSøkForespørsel = await fixtureSøkKall;
+        expect(fixtureSøkForespørsel.postDataJSON()).toEqual({
+          fritekst: 'AldersgruppeTest',
+          visSlettede: false,
+          aldersgruppe: ['UNDER_30', 'OVER_30'],
+        });
+
+        const bareOver30Kall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const grupper = request.postDataJSON().aldersgruppe;
+          return grupper?.length === 1 && grupper[0] === 'OVER_30';
+        });
+        await page
+          .getByRole('button', { name: 'Under 30 slett', exact: true })
+          .click();
+        const bareOver30Forespørsel = await bareOver30Kall;
+        expect(bareOver30Forespørsel.postDataJSON()).toEqual({
+          fritekst: 'AldersgruppeTest',
+          visSlettede: false,
+          aldersgruppe: ['OVER_30'],
+        });
+        await expect(under30Kandidat).toHaveCount(0);
+        await expect(over30Kandidat).toBeVisible();
+
+        const utenAldersgruppeKall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          const body = request.postDataJSON();
+          return (
+            body.fritekst === 'AldersgruppeTest' && !('aldersgruppe' in body)
+          );
+        });
+        await page
+          .getByRole('button', { name: 'Over 30 slett', exact: true })
+          .click();
+        const utenAldersgruppeForespørsel = await utenAldersgruppeKall;
+        expect(utenAldersgruppeForespørsel.postDataJSON()).toEqual({
+          fritekst: 'AldersgruppeTest',
+          visSlettede: false,
+        });
+
+        const tomtTreffKall = page.waitForRequest((request) => {
+          if (!erKandidatlistekall(request)) return false;
+          return request.postDataJSON().fritekst === 'IngenTreff';
+        });
+        await søkefelt.fill('IngenTreff');
+        await søkefelt.press('Enter');
+        const tomtTreffForespørsel = await tomtTreffKall;
+        expect(tomtTreffForespørsel.postDataJSON()).toEqual({
+          fritekst: 'IngenTreff',
+          visSlettede: false,
+        });
+        await expect(page.getByText('0-0 av 0')).toBeVisible();
+      });
+    }
 
     test('Viser kandidathandlinger', async ({ page }) => {
       await expect(page.getByText('Finn og foreslå jobbsøkere')).toBeVisible();

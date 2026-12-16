@@ -1,13 +1,42 @@
 import HendelseTypeFilter from './HendelseTypeFilter';
 import InternStatusFilter from './InternStatusFilter';
 import KandidatListeChip from './KandidatlisteChips';
-import { useKandidatlisteFilterContext } from './KandidatlisteFilterContext';
+import {
+  aldersgruppeLabel,
+  useKandidatlisteFilterContext,
+} from './KandidatlisteFilterContext';
+import { Aldersgruppe } from '@/app/api/kandidat/schema.zod';
 import AlleFilterKomponent from '@/components/filter/AlleFilterKomponent';
 import FilterKomponent from '@/components/filter/FilterKomponent';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useLatestRef } from '@/hooks/useLatestRef';
-import { Search, Switch } from '@navikt/ds-react';
+import { Checkbox, CheckboxGroup, Search, Switch } from '@navikt/ds-react';
 import { useEffect, useState } from 'react';
+
+function AldersgruppeFilter() {
+  const { aldersgruppe, setAldersgruppe, antallPerKategoriPerFilter } =
+    useKandidatlisteFilterContext();
+  const antall = antallPerKategoriPerFilter.aldersgruppe;
+
+  return (
+    <CheckboxGroup
+      legend='Aldersgruppe'
+      description='Over 30 inkluderer kandidater som har fylt 30 år.'
+      value={aldersgruppe}
+      onChange={setAldersgruppe}
+    >
+      {Object.values(Aldersgruppe).map((key) => {
+        const antallForGruppe = antall?.[key];
+        return (
+          <Checkbox key={key} value={key}>
+            {aldersgruppeLabel(key)}
+            {antallForGruppe !== undefined && ` (${antallForGruppe})`}
+          </Checkbox>
+        );
+      })}
+    </CheckboxGroup>
+  );
+}
 
 export default function KandidatlisteFilterrad() {
   const {
@@ -63,6 +92,9 @@ export default function KandidatlisteFilterrad() {
           <FilterKomponent tittel='Hendelse'>
             <HendelseTypeFilter />
           </FilterKomponent>
+          <FilterKomponent tittel='Aldersgruppe'>
+            <AldersgruppeFilter />
+          </FilterKomponent>
           <FilterKomponent tittel='Intern status'>
             <InternStatusFilter />
           </FilterKomponent>
@@ -80,6 +112,7 @@ export default function KandidatlisteFilterrad() {
         <div className='ml-auto md:hidden'>
           <AlleFilterKomponent>
             <HendelseTypeFilter />
+            <AldersgruppeFilter />
             <InternStatusFilter />
             <Switch
               value={visSlettede}
