@@ -65,21 +65,15 @@ test.describe('Rekrutteringstreff utkast-visning', () => {
     ).not.toBeVisible();
   });
 
-  test('Viser ikke tabs for utkast', async ({ page }) => {
-    await expect(
-      page.getByRole('checkbox', {
-        name: /Marker alle på siden|Fjern markerte/,
-      }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('tab', { name: /Om treffet/ }),
-    ).not.toBeVisible();
-    await expect(
-      page.getByRole('tab', { name: /Jobbsøkere/ }),
-    ).not.toBeVisible();
+  test('Viser bare Om treffet og Jobbsøkere for utkast-eiere', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('tab', { name: /Om treffet/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Jobbsøkere/ })).toBeVisible();
     await expect(
       page.getByRole('tab', { name: /Arbeidsgivere/ }),
     ).not.toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(2);
   });
 
   tilgjengelighetstest(test, { utvidet: true, mørkModus: slåPåMørkModus });
