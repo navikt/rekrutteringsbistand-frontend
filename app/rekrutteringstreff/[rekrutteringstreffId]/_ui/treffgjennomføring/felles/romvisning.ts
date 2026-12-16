@@ -15,7 +15,6 @@ import { erMøteoppsettLagret } from '@/app/rekrutteringstreff/[rekrutteringstre
  */
 export const romvisning = (romnummer: number): string => `Rom ${romnummer}`;
 
-/** Romnummeret til hver jobbsøker, uavhengig av hvilken side i listen de står på. */
 export const lagRomoppslag = (rom: RomDTO[]): Map<string, number> =>
   new Map(
     rom.flatMap(({ romnummer, jobbsøkere }) =>
@@ -23,7 +22,6 @@ export const lagRomoppslag = (rom: RomDTO[]): Map<string, number> =>
     ),
   );
 
-/** Startrommet til hver arbeidsgiver. Tomt før rotasjonen finnes. */
 export const lagStartromoppslag = (
   arbeidsgiverRekkefølge: ArbeidsgiverRotasjonDTO[],
 ): Map<string, number> =>
@@ -34,29 +32,13 @@ export const lagStartromoppslag = (
     ),
   );
 
-/**
- * Rommet med færrest personer. Ved likt antall vinner laveste romnummer, slik
- * som `minBy` i backendens `Romfordeler`.
- */
+/** Ved likt antall vinner laveste romnummer, som i backend. */
 const romMedFærrest = (rom: { romnummer: number; jobbsøkere: string[] }[]) =>
   rom.reduce((minst, neste) =>
     neste.jobbsøkere.length < minst.jobbsøkere.length ? neste : minst,
   );
 
-/**
- * Romnummeret til hver fremmøtt jobbsøker etter at backend har slettet
- * arbeidsgiveren med startrommet `startrom`. Etter at møteoppsettet er lagret,
- * er startrommet alltid tomt, så da blir det bare ny nummerering.
- * Speiler `MøteplanRepository.fjernArbeidsgiverOgKompakter` og
- * `Møteplansynk.plasserFremmøtteUtenRom`: startrommet fjernes, rommene over får
- * ett lavere nummer, og personene som mistet rommet legges én om gangen i
- * rommet med færrest, i samme rekkefølge som `oppmøte`.
- *
- * `oppmøte` i DTO-en kommer fra samme spørring som backend bruker når den
- * plasserer (`OppmøteRepository.hentFremmøtteJobbsøkere`, sortert etter
- * deltakernummer med manglende nummer sist og deretter intern id), så
- * rekkefølgen er kjent også når deltakernummer mangler.
- */
+/** Må gi samme romfordeling som backend når en arbeidsgiver slettes. */
 const romnumreEtterSletting = (
   treffgjennomføring: TreffgjennomføringDTO,
   startrom: number,
@@ -101,18 +83,7 @@ const romnumreEtterSletting = (
   return lagRomoppslag(nyeRom);
 };
 
-/**
- * Backend fjerner startrommet til en arbeidsgiver som slettes, og rommene over
- * får ett lavere nummer. Det gjelder også etter at møteoppsettet er lagret.
- * Sant når minst én jobbsøker da får et annet romnummer enn før.
- *
- * Ingen jobbsøker bytter rom når backend avviser slettingen (409), så da gir
- * funksjonen usann og dialogen viser feilen i stedet for advarselen. Backend
- * avviser når arbeidsgiveren har registreringer (interesser,
- * intervjufordelinger eller vurderinger), og etter lagret møteoppsett også når
- * det sitter jobbsøkere i startrommet. Det er fortsatt backend som avgjør
- * slettingen.
- */
+/** Sann bare når slettingen går gjennom og minst én jobbsøker får nytt romnummer. */
 export const fårJobbsøkereNyttRomVedSletting = (
   treffgjennomføring: TreffgjennomføringDTO | undefined,
   arbeidsgiverTreffId: string | undefined,
