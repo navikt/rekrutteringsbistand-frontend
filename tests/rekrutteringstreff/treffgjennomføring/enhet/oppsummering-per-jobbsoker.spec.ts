@@ -6,6 +6,7 @@ import type {
   TreffgjennomføringDTO,
   VurderingDTO,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { lagArbeidsgiverdetaljer } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/lagArbeidsgiverdetaljer';
 import { lagOppsummeringPerJobbsøker } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/lagOppsummeringPerJobbsøker';
 import { lagVurderingsoversikt } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/vurderingOgOppfølging/vurderingsoversikt';
 import { JobbsøkerStatus } from '@/app/rekrutteringstreff/_types/constants';
@@ -320,5 +321,92 @@ test.describe('oppsummering per jobbsøker', () => {
         deltakernummer: undefined,
       },
     ]);
+  });
+});
+
+test.describe('oppsummering per arbeidsgiver', () => {
+  test('samler jobbsøkerne per arbeidsgiver, sortert på navn, med sum og interesser uten vurdering for seg', () => {
+    const jobbsøker = (id: string, fornavn: string) => ({
+      ...lagJobbsøker(id),
+      fornavn,
+    });
+    const fremmøtte = [
+      jobbsøker('p1', 'Ola'),
+      jobbsøker('p2', 'Anne'),
+      jobbsøker('p3', 'Kari'),
+      jobbsøker('p4', 'Bjørn'),
+    ];
+    const treffgjennomføring = lagTreffgjennomføring({
+      deltakernummer: [{ personTreffId: 'p1', deltakernummer: 3 }],
+      interesser: [
+        { personTreffId: 'p3', arbeidsgiverTreffId: 'ag1' },
+        { personTreffId: 'p4', arbeidsgiverTreffId: 'ag1' },
+      ],
+      intervjufordelinger: [
+        {
+          arbeidsgiverTreffId: 'ag1',
+          inkludertePersonTreffIder: ['p4'],
+          ekskludertePersonTreffIder: [],
+        },
+      ],
+      vurderinger: [
+        lagVurdering('p1', 'ag1', {
+          vurderingsstatus: 'AKTUELL',
+          avtaltIntervju: true,
+          avtaltIntervjuDato: '2027-01-15',
+        }),
+        lagVurdering('p2', 'ag1', { vurderingsstatus: 'IKKE_AKTUELL' }),
+        lagVurdering('p2', 'ag2', { vurderingsstatus: 'KANSKJE' }),
+      ],
+    });
+    const [ag1, ag2] = lagArbeidsgiverdetaljer({
+      registreringer: lagVurderingsoversikt({
+        treffgjennomføring,
+        arbeidsgivere: [lagArbeidsgiver('ag1'), lagArbeidsgiver('ag2')],
+        jobbsøkere: fremmøtte,
+        formidlinger: [
+          {
+            id: 'formidling-p1',
+            personTreffId: 'p1',
+            arbeidsgiverTreffId: 'ag1',
+            sperret: false,
+          } as Formidling,
+        ],
+      }),
+      treffgjennomføring,
+    });
+
+    expect(ag1.navn).toBe('Testarbeidsgiver ag1');
+    expect(
+      ag1.registreringer.map(({ navn, deltakernummer, registrering }) => [
+        navn,
+        deltakernummer,
+        registrering.status,
+        registrering.avtaltIntervjuDato,
+        registrering.formidlet,
+      ]),
+    ).toEqual([
+      ['Anne p2', undefined, 'IKKE_AKTUELL', null, false],
+      ['Ola p1', 3, 'AKTUELL', '2027-01-15', true],
+    ]);
+    expect(ag1.sum).toEqual({
+      aktuell: 1,
+      kanskje: 0,
+      ikkeAktuell: 1,
+      avtaltIntervju: 1,
+      formidlet: 1,
+    });
+    // Interesse uten vurdering teller ikke i summen.
+    expect(
+      ag1.interesserUtenVurdering.map(({ navn, status }) => [navn, status]),
+    ).toEqual([
+      ['Bjørn p4', 'MØTTE_IKKE_VURDERT'],
+      ['Kari p3', 'ØNSKET_FIKK_IKKE_INTERVJU'],
+    ]);
+
+    expect(
+      ag2.registreringer.map(({ personTreffId }) => personTreffId),
+    ).toEqual(['p2']);
+    expect(ag2.interesserUtenVurdering).toEqual([]);
   });
 });

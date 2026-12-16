@@ -93,6 +93,9 @@ export default function Oppsummering({
               <OppsummeringNøkkeltall oppsummering={oppsummering} />
               <OppsummeringPerArbeidsgiver
                 rader={oppsummering.perArbeidsgiver}
+                registreringer={registreringer}
+                treffgjennomføring={treffgjennomføring}
+                formidlingerFeil={Boolean(formidlingerFeil)}
               />
               <OppsummeringPerJobbsøker
                 rekrutteringstreffId={rekrutteringstreffId}

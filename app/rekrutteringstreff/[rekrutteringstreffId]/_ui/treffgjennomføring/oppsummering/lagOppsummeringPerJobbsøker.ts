@@ -90,7 +90,7 @@ interface Grunnlag {
   ikkeFremmøtte: JobbsøkerDTO[];
 }
 
-const tilPersonlinje = (
+export const tilPersonlinje = (
   jobbsøker: JobbsøkerDTO,
   deltakernummer: Map<string, number>,
 ): Personlinje => ({
@@ -109,7 +109,12 @@ const lagNotatgrupper = (notater: string[]): Notatgruppe[] =>
     return tekster.length > 0 ? [{ part, tekster }] : [];
   });
 
-const lagSum = (registreringer: Arbeidsgiverregistrering[]): Vurderingssum => {
+export const lagSum = (
+  registreringer: Pick<
+    Arbeidsgiverregistrering,
+    'status' | 'avtaltIntervju' | 'formidlet'
+  >[],
+): Vurderingssum => {
   const antall = (status: Hovedstatus) =>
     registreringer.filter((registrering) => registrering.status === status)
       .length;
@@ -126,11 +131,11 @@ const lagSum = (registreringer: Arbeidsgiverregistrering[]): Vurderingssum => {
   };
 };
 
-const sammenlignJobbsøkere = (en: Personlinje, annen: Personlinje) =>
+export const sammenlignJobbsøkere = (en: Personlinje, annen: Personlinje) =>
   en.navn.localeCompare(annen.navn, 'nb') ||
   sammenlignDeltakernummer(en.deltakernummer, annen.deltakernummer);
 
-const erUtenVurdering = (rad: VurderingsradData) =>
+export const erUtenVurdering = (rad: VurderingsradData) =>
   !harVurderingsinnhold(rad.vurdering) && !rad.formidlet;
 
 /**
@@ -138,7 +143,7 @@ const erUtenVurdering = (rad: VurderingsradData) =>
  * intervju og dem som havnet over sperrelinjen. Uten intervjufordeling vet vi
  * bare at jobbsøkeren ønsket å møte arbeidsgiveren.
  */
-const uvurdertstatus = (
+export const uvurdertstatus = (
   rad: VurderingsradData,
   harIntervjufordeling: boolean,
 ): Uvurdertstatus => {
@@ -147,6 +152,22 @@ const uvurdertstatus = (
     ? 'ØNSKET_FIKK_IKKE_INTERVJU'
     : 'ØNSKET_IKKE_VURDERT';
 };
+
+export const tilRegistrering = (
+  arbeidsgiver: VurderingerForArbeidsgiver['arbeidsgiver'],
+  rad: VurderingsradData,
+): Arbeidsgiverregistrering => ({
+  arbeidsgiverTreffId: arbeidsgiver.arbeidsgiverTreffId,
+  arbeidsgivernavn: arbeidsgiver.navn,
+  status: rad.vurdering.vurderingsstatus ?? 'IKKE_VURDERT',
+  avtaltIntervju: rad.vurdering.avtaltIntervju,
+  avtaltIntervjuDato: rad.vurdering.avtaltIntervju
+    ? rad.vurdering.avtaltIntervjuDato
+    : null,
+  jobbtilbud: rad.vurdering.jobbtilbud,
+  formidlet: rad.formidlet,
+  notater: lagNotatgrupper(rad.vurdering.vurderingsnotat),
+});
 
 interface Registreringer {
   registreringer: Arbeidsgiverregistrering[];
@@ -174,18 +195,7 @@ const grupperPerJobbsøker = (
         });
         continue;
       }
-      gruppe.registreringer.push({
-        arbeidsgiverTreffId: arbeidsgiver.arbeidsgiverTreffId,
-        arbeidsgivernavn: arbeidsgiver.navn,
-        status: rad.vurdering.vurderingsstatus ?? 'IKKE_VURDERT',
-        avtaltIntervju: rad.vurdering.avtaltIntervju,
-        avtaltIntervjuDato: rad.vurdering.avtaltIntervju
-          ? rad.vurdering.avtaltIntervjuDato
-          : null,
-        jobbtilbud: rad.vurdering.jobbtilbud,
-        formidlet: rad.formidlet,
-        notater: lagNotatgrupper(rad.vurdering.vurderingsnotat),
-      });
+      gruppe.registreringer.push(tilRegistrering(arbeidsgiver, rad));
     }
   }
   return perJobbsøker;
@@ -194,9 +204,8 @@ const grupperPerJobbsøker = (
 /**
  * Lager tabellen «Per jobbsøker» og utskriften for hver enkelt. Hver fremmøtt jobbsøker får
  * arbeidsgiverne hen er vurdert eller formidlet hos, og deretter arbeidsgiverne
- * hen bare ønsket å møte eller hadde intervju med uten vurdering. Jobbsøkere med 2. intervju kommer
- * først, så de som er aktuelle hos minst én arbeidsgiver, så resten. Til slutt
- * kommer de som svarte ja, men ikke møtte.
+ * hen bare ønsket å møte eller hadde intervju med uten vurdering. Jobbsøkerne
+ * sorteres på navn. Til slutt kommer de som svarte ja, men ikke møtte.
  */
 export const lagOppsummeringPerJobbsøker = ({
   registreringer,

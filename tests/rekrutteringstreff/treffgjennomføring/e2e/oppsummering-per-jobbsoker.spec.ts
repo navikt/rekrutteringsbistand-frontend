@@ -209,3 +209,37 @@ test('WorkOp-treffet med ferdige intervjuer åpner rett på oppsummeringen, ogs�
     nina.dialog.getByText('Ingen vurderinger registrert'),
   ).toBeVisible();
 });
+
+test('tabellen per arbeidsgiver åpner utskrift for én arbeidsgiver om gangen', async ({
+  page,
+}) => {
+  await gotoApp(
+    page,
+    '/rekrutteringstreff/workop-ferdig?visFane=treffgjennomforing&visSteg=6',
+  );
+  const knapp = page
+    .getByRole('region', { name: 'Per arbeidsgiver' })
+    .getByRole('table')
+    .getByRole('button', { name: 'Eksempelbakeriet AS' });
+  await knapp.click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Oppsummering for Eksempelbakeriet AS',
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Skriv ut' })).toBeEnabled();
+
+  const vurderinger = dialog.getByRole('list', {
+    name: 'Vurderinger hos Eksempelbakeriet AS',
+  });
+  const marius = vurderinger
+    .getByRole('listitem')
+    .filter({ hasText: 'Marius Etternavn01' });
+  await expect(marius).toContainText('Aktuell');
+  await expect(marius).toContainText('Formidlet');
+  await expect(marius).toContainText('Godt inntrykk');
+  await expect(dialog.getByText(/^Formidlet: \d+$/)).toBeVisible();
+  // Bare én arbeidsgiver i dialogen.
+  await expect(dialog.getByRole('region')).toHaveCount(1);
+
+  await lukk(page, knapp);
+});
