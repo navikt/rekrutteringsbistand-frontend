@@ -126,20 +126,9 @@ const lagSum = (registreringer: Arbeidsgiverregistrering[]): Vurderingssum => {
   };
 };
 
-/** 0 for 2. intervju, 1 for minst én aktuell, 2 for resten. */
-const prioritet = ({ sum }: Jobbsøkeroppsummering) => {
-  if (sum.avtaltIntervju > 0) return 0;
-  if (sum.aktuell > 0) return 1;
-  return 2;
-};
-
-const sammenlignJobbsøkere = (
-  en: Jobbsøkeroppsummering,
-  annen: Jobbsøkeroppsummering,
-) =>
-  prioritet(en) - prioritet(annen) ||
-  sammenlignDeltakernummer(en.deltakernummer, annen.deltakernummer) ||
-  en.navn.localeCompare(annen.navn, 'nb');
+const sammenlignJobbsøkere = (en: Personlinje, annen: Personlinje) =>
+  en.navn.localeCompare(annen.navn, 'nb') ||
+  sammenlignDeltakernummer(en.deltakernummer, annen.deltakernummer);
 
 const erUtenVurdering = (rad: VurderingsradData) =>
   !harVurderingsinnhold(rad.vurdering) && !rad.formidlet;
@@ -245,7 +234,8 @@ export const lagOppsummeringPerJobbsøker = ({
         jobbsøker.status === JobbsøkerStatus.SVART_JA &&
         !fremmøtteIder.has(jobbsøker.personTreffId),
     )
-    .map((jobbsøker) => tilPersonlinje(jobbsøker, deltakernummer));
+    .map((jobbsøker) => tilPersonlinje(jobbsøker, deltakernummer))
+    .sort(sammenlignJobbsøkere);
 
   return { jobbsøkere, påmeldtUtenOppmøte };
 };

@@ -89,8 +89,9 @@ test('tabellen per jobbsøker åpner utskrift for én jobbsøker om gangen', asy
   ).toHaveCount(0);
 
   const tabell = tabellPerJobbsøker(page);
-  // Marius er aktuell og står derfor først.
-  const mariusTabellrad = tabell.getByRole('row').nth(1);
+  const mariusTabellrad = tabell
+    .getByRole('row')
+    .filter({ hasText: 'Marius Etternavn01' });
   await expect(mariusTabellrad.getByRole('rowheader')).toHaveText(
     /Marius Etternavn01$/,
   );
@@ -161,17 +162,17 @@ test('WorkOp-treffet med ferdige intervjuer åpner rett på oppsummeringen, ogs�
   await expect(page).toHaveURL(/[?&]visSteg=6(?:&|$)/);
 
   await expect(tabell.getByRole('rowheader')).toHaveText([
-    '1. Marius Etternavn01',
-    '2. Emilie Etternavn02',
-    '9. Kristine Etternavn09',
-    '3. Oscar Fredrik Aleksander Etternavn03',
-    '5. Jonathan Etternavn05',
-    '4. Håkon Etternavn04',
-    '6. Lise Etternavn06',
-    '7. Nina Etternavn07',
     '8. Anders Etternavn08',
-    '10. Nora Etternavn10',
+    '2. Emilie Etternavn02',
+    '4. Håkon Etternavn04',
+    '5. Jonathan Etternavn05',
     '11. Kari Etternavn17',
+    '9. Kristine Etternavn09',
+    '6. Lise Etternavn06',
+    '1. Marius Etternavn01',
+    '7. Nina Etternavn07',
+    '10. Nora Etternavn10',
+    '3. Oscar Fredrik Aleksander Etternavn03',
   ]);
   await expect(
     tabell

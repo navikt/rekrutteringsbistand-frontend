@@ -1,6 +1,6 @@
 import { lagTreffgjennomføring } from './testdata';
-import type { Formidling } from '@/app/api/rekrutteringstreff/[...slug]/formidling/useFormidlinger';
 import type { ArbeidsgiverDTO } from '@/app/api/rekrutteringstreff/[...slug]/arbeidsgivere/useArbeidsgivere';
+import type { Formidling } from '@/app/api/rekrutteringstreff/[...slug]/formidling/useFormidlinger';
 import type { JobbsøkerDTO } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkere';
 import type {
   TreffgjennomføringDTO,
@@ -74,43 +74,52 @@ const lag = ({
   });
 
 test.describe('oppsummering per jobbsøker', () => {
-  test('sorterer 2. intervju først, så aktuelle, så resten, og deretter på deltakernummer', () => {
+  test('sorterer på fornavn, så etternavn, og deretter på deltakernummer ved likt navn', () => {
+    const medNavn = (id: string, fornavn: string, etternavn: string) => ({
+      ...lagJobbsøker(id),
+      fornavn,
+      etternavn,
+    });
     const fremmøtte = [
-      'uten',
-      'aktuell3',
-      'intervju',
-      'aktuell2',
-      'utenNr',
-    ].map((id) => lagJobbsøker(id));
+      medNavn('ola', 'Ola', 'Aas'),
+      medNavn('aase2', 'Åse', 'Berg'),
+      medNavn('kari', 'Kari', 'Øvre'),
+      medNavn('aase1', 'Åse', 'Berg'),
+      medNavn('anne', 'Anne', 'Zahl'),
+      medNavn('kari2', 'Kari', 'Aune'),
+    ];
     const oppsummering = lag({
       fremmøtte,
+      ikkeFremmøtte: [
+        medNavn('per', 'Per', 'Nilsen'),
+        medNavn('bjorn', 'Bjørn', 'Lie'),
+      ].map((j) => ({ ...j, status: JobbsøkerStatus.SVART_JA })),
       treffgjennomføring: lagTreffgjennomføring({
         deltakernummer: [
-          { personTreffId: 'uten', deltakernummer: 1 },
-          { personTreffId: 'aktuell2', deltakernummer: 2 },
-          { personTreffId: 'aktuell3', deltakernummer: 3 },
-          { personTreffId: 'intervju', deltakernummer: 4 },
+          { personTreffId: 'aase1', deltakernummer: 1 },
+          { personTreffId: 'aase2', deltakernummer: 2 },
         ],
         vurderinger: [
-          lagVurdering('aktuell3', 'ag1', { vurderingsstatus: 'AKTUELL' }),
-          lagVurdering('aktuell2', 'ag2', { vurderingsstatus: 'AKTUELL' }),
-          // 2. intervju går foran selv om vurderingen bare er «kanskje».
-          lagVurdering('intervju', 'ag1', {
-            vurderingsstatus: 'KANSKJE',
+          // 2. intervju og aktuell påvirker ikke rekkefølgen.
+          lagVurdering('ola', 'ag1', {
+            vurderingsstatus: 'AKTUELL',
             avtaltIntervju: true,
           }),
-          lagVurdering('utenNr', 'ag1', { vurderingsstatus: 'IKKE_AKTUELL' }),
         ],
       }),
     });
 
     expect(oppsummering.jobbsøkere.map((j) => j.personTreffId)).toEqual([
-      'intervju',
-      'aktuell2',
-      'aktuell3',
-      'uten',
-      'utenNr',
+      'anne',
+      'kari2',
+      'kari',
+      'ola',
+      'aase1',
+      'aase2',
     ]);
+    expect(oppsummering.påmeldtUtenOppmøte.map((j) => j.personTreffId)).toEqual(
+      ['bjorn', 'per'],
+    );
   });
 
   test('tar bare med arbeidsgivere jobbsøkeren er registrert hos, med notater i klartekst og sum', () => {

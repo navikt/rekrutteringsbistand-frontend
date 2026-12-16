@@ -12,7 +12,7 @@ import {
   type Personlinje,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/lagOppsummeringPerJobbsøker';
 import type { VurderingerForArbeidsgiver } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/vurderingOgOppfølging/vurderingsoversikt';
-import { BodyShort, Button, Heading, Table, VStack } from '@navikt/ds-react';
+import { BodyShort, Heading, Link, Table, VStack } from '@navikt/ds-react';
 import { type FC, useMemo, useState } from 'react';
 
 const TALLKOLONNER = [
@@ -103,78 +103,82 @@ const OppsummeringPerJobbsøker: FC<Props> = ({
         {oppsummering.jobbsøkere.length === 0 ? (
           <BodyShort>Ingen jobbsøkere har møtt opp.</BodyShort>
         ) : (
-          <div className='overflow-x-auto'>
-            <Table
-              size='small'
-              zebraStripes
-              className='table-fixed'
-              style={{ width: 'max-content' }}
-            >
-              <caption className='sr-only'>
-                Vurderinger og formidlinger per jobbsøker. Velg navnet for å se
-                og skrive ut oppsummeringen for jobbsøkeren.
-              </caption>
-              <Table.Header>
-                <Table.Row>
-                  <Table.HeaderCell
-                    scope='col'
-                    className={`w-64 align-bottom ${FRYST_KOLONNE_KLASSE}`}
-                  >
-                    Jobbsøker
-                  </Table.HeaderCell>
-                  {TALLKOLONNER.map((kolonne) => (
+          <>
+            <BodyShort spacing>
+              Klikk på navnet til den enkelte jobbsøker for å se detaljer.
+            </BodyShort>
+            <div className='overflow-x-auto'>
+              <Table
+                size='small'
+                zebraStripes
+                className='table-fixed'
+                style={{ width: 'max-content' }}
+              >
+                <caption className='sr-only'>
+                  Vurderinger og formidlinger per jobbsøker. Velg navnet for å
+                  se og skrive ut oppsummeringen for jobbsøkeren.
+                </caption>
+                <Table.Header>
+                  <Table.Row>
                     <Table.HeaderCell
-                      key={kolonne}
                       scope='col'
-                      align='center'
-                      className='w-32 align-bottom'
+                      className={`w-64 align-bottom ${FRYST_KOLONNE_KLASSE}`}
                     >
-                      {kolonne}
+                      Jobbsøker
                     </Table.HeaderCell>
-                  ))}
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {oppsummering.jobbsøkere.map((jobbsøker) => (
-                  <Table.Row key={jobbsøker.personTreffId}>
-                    <Table.HeaderCell
-                      scope='row'
-                      className={`max-w-64 ${FRYST_KOLONNE_KLASSE}`}
-                    >
-                      <Button
-                        type='button'
-                        variant='tertiary'
-                        size='small'
-                        aria-haspopup='dialog'
-                        className='text-left'
-                        onClick={() => {
-                          setValgt(jobbsøker);
-                          setVisUtskrift(true);
-                        }}
+                    {TALLKOLONNER.map((kolonne) => (
+                      <Table.HeaderCell
+                        key={kolonne}
+                        scope='col'
+                        align='center'
+                        className='w-32 align-bottom'
                       >
-                        {formaterPersonlinje(jobbsøker)}
-                      </Button>
-                    </Table.HeaderCell>
-                    <Table.DataCell align='center'>
-                      {jobbsøker.sum.aktuell}
-                    </Table.DataCell>
-                    <Table.DataCell align='center'>
-                      {jobbsøker.sum.kanskje}
-                    </Table.DataCell>
-                    <Table.DataCell align='center'>
-                      {jobbsøker.sum.ikkeAktuell}
-                    </Table.DataCell>
-                    <Table.DataCell align='center'>
-                      {jobbsøker.sum.avtaltIntervju}
-                    </Table.DataCell>
-                    <Table.DataCell align='center'>
-                      {jobbsøker.sum.formidlet}
-                    </Table.DataCell>
+                        {kolonne}
+                      </Table.HeaderCell>
+                    ))}
                   </Table.Row>
-                ))}
-              </Table.Body>
-            </Table>
-          </div>
+                </Table.Header>
+                <Table.Body>
+                  {oppsummering.jobbsøkere.map((jobbsøker) => (
+                    <Table.Row key={jobbsøker.personTreffId}>
+                      <Table.HeaderCell
+                        scope='row'
+                        className={`max-w-64 ${FRYST_KOLONNE_KLASSE}`}
+                      >
+                        <Link
+                          as='button'
+                          type='button'
+                          aria-haspopup='dialog'
+                          className='text-left'
+                          onClick={() => {
+                            setValgt(jobbsøker);
+                            setVisUtskrift(true);
+                          }}
+                        >
+                          {formaterPersonlinje(jobbsøker)}
+                        </Link>
+                      </Table.HeaderCell>
+                      <Table.DataCell align='center'>
+                        {jobbsøker.sum.aktuell}
+                      </Table.DataCell>
+                      <Table.DataCell align='center'>
+                        {jobbsøker.sum.kanskje}
+                      </Table.DataCell>
+                      <Table.DataCell align='center'>
+                        {jobbsøker.sum.ikkeAktuell}
+                      </Table.DataCell>
+                      <Table.DataCell align='center'>
+                        {jobbsøker.sum.avtaltIntervju}
+                      </Table.DataCell>
+                      <Table.DataCell align='center'>
+                        {jobbsøker.sum.formidlet}
+                      </Table.DataCell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table>
+            </div>
+          </>
         )}
       </section>
 
