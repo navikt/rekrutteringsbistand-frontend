@@ -61,34 +61,34 @@ const romnumreEtterSletting = (
   treffgjennomføring: TreffgjennomføringDTO,
   startrom: number,
 ): Map<string, number> => {
-  const fordrevne = new Set(
+  const jobbsøkereFraStartrommet = new Set(
     treffgjennomføring.rom.find((rom) => rom.romnummer === startrom)
       ?.jobbsøkere ?? [],
   );
-  const kompaktert = treffgjennomføring.rom
+  const gjenværendeRom = treffgjennomføring.rom
     .filter((rom) => rom.romnummer !== startrom)
     .map((rom) => ({
       romnummer: rom.romnummer > startrom ? rom.romnummer - 1 : rom.romnummer,
       jobbsøkere: [...rom.jobbsøkere],
     }));
-  if (fordrevne.size === 0) return lagRomoppslag(kompaktert);
+  if (jobbsøkereFraStartrommet.size === 0) return lagRomoppslag(gjenværendeRom);
 
   const antallRom = Math.max(treffgjennomføring.antallRom - 1, 1);
-  const beholdt = Array.from({ length: antallRom }, (_, indeks) => ({
+  const nyeRom = Array.from({ length: antallRom }, (_, indeks) => ({
     romnummer: indeks + 1,
     jobbsøkere: [
-      ...(kompaktert.find((rom) => rom.romnummer === indeks + 1)?.jobbsøkere ??
-        []),
+      ...(gjenværendeRom.find((rom) => rom.romnummer === indeks + 1)
+        ?.jobbsøkere ?? []),
     ],
   }));
-  kompaktert
+  gjenværendeRom
     .filter((rom) => rom.romnummer > antallRom)
     .flatMap((rom) => rom.jobbsøkere)
-    .forEach((person) => romMedFærrest(beholdt).jobbsøkere.push(person));
+    .forEach((person) => romMedFærrest(nyeRom).jobbsøkere.push(person));
 
   const fremmøtte = new Set(treffgjennomføring.oppmøte);
   const plassert = new Set<string>();
-  beholdt.forEach((rom) => {
+  nyeRom.forEach((rom) => {
     rom.jobbsøkere = rom.jobbsøkere.filter((person) => {
       if (!fremmøtte.has(person) || plassert.has(person)) return false;
       plassert.add(person);
@@ -97,8 +97,8 @@ const romnumreEtterSletting = (
   });
   treffgjennomføring.oppmøte
     .filter((person) => !plassert.has(person))
-    .forEach((person) => romMedFærrest(beholdt).jobbsøkere.push(person));
-  return lagRomoppslag(beholdt);
+    .forEach((person) => romMedFærrest(nyeRom).jobbsøkere.push(person));
+  return lagRomoppslag(nyeRom);
 };
 
 /**
