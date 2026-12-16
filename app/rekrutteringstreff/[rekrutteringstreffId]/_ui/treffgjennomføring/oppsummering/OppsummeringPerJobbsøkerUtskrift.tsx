@@ -61,8 +61,8 @@ const Personvernlinje: FC = () => (
 const Arbeidsgiverlinje: FC<{ children: ReactNode }> = ({ children }) => (
   <Box
     as='li'
-    borderColor='neutral-subtle'
-    borderWidth='1 0 0 0'
+    borderColor='neutral'
+    borderWidth='2 0 0 0'
     paddingBlock='space-16 space-8'
     className='break-inside-avoid'
   >

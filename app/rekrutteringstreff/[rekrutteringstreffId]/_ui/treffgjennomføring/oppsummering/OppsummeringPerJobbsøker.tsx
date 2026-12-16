@@ -149,7 +149,7 @@ const OppsummeringPerJobbsøker: FC<Props> = ({
                           as='button'
                           type='button'
                           aria-haspopup='dialog'
-                          className='text-left'
+                          className='cursor-pointer text-left'
                           onClick={() => {
                             setValgt(jobbsøker);
                             setVisUtskrift(true);
