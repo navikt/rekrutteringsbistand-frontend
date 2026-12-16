@@ -1,21 +1,25 @@
 import {
   expect,
   lagringsstatus,
+  registrerOppmøte,
   test,
   åpneRomOgRotasjon,
   åpneTreffgjennomføring,
 } from './oppsett';
 import { gotoApp } from '@/tests/gotoApp';
+import type { Page } from '@playwright/test';
 
 test('rask av og på kølegges for samme person uten å miste siste valg', async ({
   page,
 }) => {
   await åpneTreffgjennomføring(page);
-  const valg = page
+  const rad = page
     .getByRole('region', { name: 'Oppmøte', exact: true })
     .getByRole('listitem')
-    .filter({ hasText: 'Marius Etternavn01' })
-    .getByRole('checkbox');
+    .filter({ hasText: 'Marius Etternavn01' });
+  const valg = rad.getByRole('checkbox');
+  const romtag = rad.getByText(/^Rom \d+$/);
+  await expect(romtag).toBeVisible();
   let slippLagring!: () => void;
   const vent = new Promise<void>((resolve) => {
     slippLagring = resolve;
@@ -31,6 +35,8 @@ test('rask av og på kølegges for samme person uten å miste siste valg', async
     await valg.check();
     await expect(valg).toBeChecked();
     await expect.poll(() => valgTilServer).toEqual([false]);
+    // Rommet er ikke kjent før lagringen er ferdig, så det gamle vises ikke.
+    await expect(romtag).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Gå til rom og rotasjon' }),
     ).toBeDisabled();
@@ -39,6 +45,7 @@ test('rask av og på kølegges for samme person uten å miste siste valg', async
   }
   await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
   expect(valgTilServer).toEqual([false, true]);
+  await expect(romtag).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Gå til rom og rotasjon' }),
   ).toBeEnabled();
@@ -243,4 +250,143 @@ test('usynlige vises med navn, men uten fødselsnummer', async ({ page }) => {
     rader.filter({ hasText: 'Marius Etternavn01' }),
   ).not.toContainText('f.nr.');
   await expect(rader.filter({ hasText: 'f.nr.' }).first()).toBeVisible();
+});
+
+test('viser rommet jobbsøkeren er fordelt til når oppmøtet er registrert på WorkOp', async ({
+  page,
+}) => {
+  await åpneTreffgjennomføring(page);
+  const oppmøte = page.getByRole('region', { name: 'Oppmøte', exact: true });
+  const rad = oppmøte
+    .getByRole('listitem')
+    .filter({ hasText: 'Marius Etternavn01' });
+  const valg = rad.getByRole('checkbox');
+  const romtag = rad.getByText(/^Rom \d+$/);
+
+  await expect(romtag).toBeVisible();
+  const rom = await romtag.innerText();
+  // Rommet leses opp sammen med avkrysningen, ikke bare vist visuelt.
+  await expect(valg).toHaveAccessibleDescription(rom);
+
+  await valg.uncheck();
+  await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
+  await expect(romtag).toHaveCount(0);
+  await expect(valg).not.toHaveAttribute('aria-describedby');
+
+  // Rommet han forlot har nå færrest, så han får det samme rommet igjen.
+  await valg.check();
+  await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
+  await expect(romtag).toHaveText(rom);
+  await page.reload();
+  await expect(romtag).toHaveText(rom);
+
+  // Rom finnes fra første oppmøte, men interesse krever lagret møteoppsett.
+  const url = new URL(page.url());
+  url.searchParams.set('visSteg', '3');
+  await page.goto(url.toString());
+  await expect(page.locator('[aria-current="step"]')).toHaveText(
+    /Rom og rotasjon/,
+  );
+  await expect(
+    page.getByRole('button', { name: 'Opprett møteplan' }),
+  ).toBeVisible();
+});
+
+test('viser ikke rom ved oppmøte på treff som ikke er WorkOp', async ({
+  page,
+}) => {
+  await åpneTreffgjennomføring(page, 'publisert');
+  await registrerOppmøte(page, 'Etternavn01');
+  const oppmøte = page.getByRole('region', { name: 'Oppmøte', exact: true });
+  await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
+  await expect(
+    oppmøte.getByRole('listitem').filter({ hasText: 'Etternavn01' }),
+  ).toHaveCount(1);
+  await expect(oppmøte.getByText(/^Rom \d+$/)).toHaveCount(0);
+});
+
+const arbeidsgiverkort = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Arbeidsgivere', exact: true })
+    .getByRole('listitem');
+
+test('viser startrommet til hver arbeidsgiver fra første innsjekk på WorkOp', async ({
+  page,
+}) => {
+  // Mocken har allerede fremmøtte på WorkOp. Svaret tømmes til første
+  // innsjekk, slik backend svarer før noen har møtt.
+  let førInnsjekk = true;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/oppmote')) {
+      førInnsjekk = false;
+    }
+  });
+  await page.route(
+    '**/workop/treffgjennomforing-og-oppfolging',
+    async (route) => {
+      if (route.request().method() !== 'GET' || !førInnsjekk) {
+        return route.fallback();
+      }
+      const svar = await route.fetch();
+      const gjennomføring = await svar.json();
+      await route.fulfill({
+        response: svar,
+        json: {
+          ...gjennomføring,
+          oppmøte: [],
+          rom: [],
+          arbeidsgiverRekkefølge: [],
+        },
+      });
+    },
+  );
+
+  await åpneTreffgjennomføring(page);
+  await expect(arbeidsgiverkort(page)).toHaveCount(5);
+  await expect(page.getByText(/^Starter i /)).toHaveCount(0);
+
+  await registrerOppmøte(page, 'Etternavn01');
+  await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
+  await expect(arbeidsgiverkort(page)).toHaveText([
+    /Eksempelbakeriet AS.*Starter i Rom 1$/,
+    /Prøvetorget Handel AS.*Starter i Rom 2$/,
+    /Testfjord Verksted AS.*Starter i Rom 3$/,
+    /Demolunden AS.*Starter i Rom 4$/,
+    /Fiktivfjell Transport AS.*Starter i Rom 5$/,
+  ]);
+});
+
+test('startrommene på oppmøtesiden følger med når en arbeidsgiver slettes', async ({
+  page,
+}) => {
+  await åpneTreffgjennomføring(page);
+  await expect(arbeidsgiverkort(page).nth(1)).toContainText(
+    'Prøvetorget Handel AS',
+  );
+
+  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
+  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Treffgjennomføring' }).click();
+  await expect(arbeidsgiverkort(page)).toHaveText([
+    /Eksempelbakeriet AS.*Starter i Rom 1$/,
+    /Testfjord Verksted AS.*Starter i Rom 2$/,
+    /Demolunden AS.*Starter i Rom 3$/,
+    /Fiktivfjell Transport AS.*Starter i Rom 4$/,
+  ]);
+});
+
+test('viser ikke startrom for arbeidsgivere på treff som ikke er WorkOp', async ({
+  page,
+}) => {
+  await åpneTreffgjennomføring(page, 'publisert');
+  await registrerOppmøte(page, 'Etternavn01');
+  await expect(lagringsstatus(page, 'Oppmøte')).toContainText('Lagret');
+  await expect(
+    page.getByRole('heading', { name: 'Arbeidsgivere', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/^Starter i /)).toHaveCount(0);
 });

@@ -4,6 +4,7 @@ import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennom
 import Utskriftsdialog, {
   Utskriftsseksjon,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Utskriftsdialog';
+import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { KLOKKESLETT_CELLE_STYLE } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Rotasjonsmatrise';
 import type {
   Arbeidsgiverplan,
@@ -60,7 +61,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
               <Utskriftsseksjon
                 key={romplan.romnummer}
                 headingId={`workop-utskrift-rom-${romplan.romnummer}`}
-                tittel={`Rom ${romplan.romnummer}`}
+                tittel={romvisning(romplan.romnummer)}
               >
                 <BodyShort spacing={jobbsøkereIRommet.length === 0}>
                   {jobbsøkereIRommet.length === 0
@@ -149,7 +150,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
                       <Table.DataCell>
                         {post.romnummer === null
                           ? 'Venter'
-                          : `Rom ${post.romnummer}`}
+                          : romvisning(post.romnummer)}
                       </Table.DataCell>
                     </Table.Row>
                   ))}

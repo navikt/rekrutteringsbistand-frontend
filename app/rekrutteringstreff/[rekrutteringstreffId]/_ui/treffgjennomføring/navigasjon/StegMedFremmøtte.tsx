@@ -6,7 +6,10 @@ import type {
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/treffgjennomføringStegProps';
 import Interesse from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/interesse/Interesse';
 import Intervjufordeling from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/intervjufordeling/Intervjufordeling';
-import { STEG } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/navigasjon/treffgjennomføringSteg';
+import {
+  erMøteoppsettLagret,
+  STEG,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/navigasjon/treffgjennomføringSteg';
 import Oppsummering from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/Oppsummering';
 import Møteoppsett from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Møteoppsett';
 import RomOgRotasjon from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/RomOgRotasjon';
@@ -38,7 +41,9 @@ export default function StegMedFremmøtte({
 
   switch (aktivtSteg) {
     case STEG.ROM:
-      return grunnlag.treffgjennomføring.rom.length === 0 ? (
+      // Rommene fordeles allerede ved oppmøte, så møteoppsettet må lagres før romoversikten vises.
+      return !erMøteoppsettLagret(grunnlag.treffgjennomføring) ||
+        grunnlag.treffgjennomføring.rom.length === 0 ? (
         <Møteoppsett {...grunnlag} {...lagring} onTilbake={onTilbake} />
       ) : (
         <RomOgRotasjon

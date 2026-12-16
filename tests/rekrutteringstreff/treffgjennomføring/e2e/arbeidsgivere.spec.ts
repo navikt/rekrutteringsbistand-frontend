@@ -1,7 +1,17 @@
-import { expect, lagringsstatus, test, åpneRomOgRotasjon } from './oppsett';
+import {
+  expect,
+  lagringsstatus,
+  test,
+  åpneRomOgRotasjon,
+  åpneTreffgjennomføring,
+} from './oppsett';
 import { TreffgjennomføringSchema } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import {
+  romendringVedSlettingTekst,
+  ukjentRomendringVedSlettingTekst,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/arbeidsgiver/useRomendringVedSletting';
 import { gotoApp } from '@/tests/gotoApp';
-import type { Page } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 
 const rom = (page: Page, nummer: number) =>
   page
@@ -14,6 +24,23 @@ const ventPåGjennomføring = (page: Page) =>
       respons.request().method() === 'GET' &&
       respons.url().endsWith('/treffgjennomforing-og-oppfolging'),
   );
+
+// Fanen Arbeidsgivere kan hente gjennomføringen når den monteres. Etter
+// sletting skal testen bare lese svaret på en henting som startet etter DELETE.
+const ventPåGjennomføringEtterSletting = (page: Page) => {
+  const etterSletting = new Set<Request>();
+  let slettSendt = false;
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') slettSendt = true;
+    else if (slettSendt) etterSletting.add(request);
+  });
+  return page.waitForResponse(
+    (respons) =>
+      etterSletting.has(respons.request()) &&
+      respons.request().method() === 'GET' &&
+      respons.url().endsWith('/treffgjennomforing-og-oppfolging'),
+  );
+};
 
 const tellOppfriskninger = (page: Page) => {
   const kall: string[] = [];
@@ -131,7 +158,7 @@ test('tømming og sletting bevarer oppmøte og fjerner arbeidsgiveren fra rompla
   await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
   const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
   const oppfriskninger = tellOppfriskninger(page);
-  const gjennomføring = ventPåGjennomføring(page);
+  const gjennomføring = ventPåGjennomføringEtterSletting(page);
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   const oppdatert = TreffgjennomføringSchema.parse(
     await (await gjennomføring).json(),
@@ -181,6 +208,254 @@ test('tømming og sletting bevarer oppmøte og fjerner arbeidsgiveren fra rompla
     await page.keyboard.press('Escape');
     await expect(utskrift).toBeHidden();
   }
+});
+
+test('sletting før møteoppsettet advarer om nye romnumre og fordeler jobbsøkerne fra startrommet', async ({
+  page,
+}) => {
+  const lastet = ventPåGjennomføring(page);
+  await åpneTreffgjennomføring(page);
+  const før = TreffgjennomføringSchema.parse(await (await lastet).json());
+  expect(før.gjeldendeSteg).toBe('OPPMØTE');
+  expect(før.rom[1].jobbsøkere.length).toBeGreaterThan(0);
+
+  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
+  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await expect(dialog.getByText(romendringVedSlettingTekst)).toBeVisible();
+
+  const gjennomføring = ventPåGjennomføringEtterSletting(page);
+  await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
+  const etter = TreffgjennomføringSchema.parse(
+    await (await gjennomføring).json(),
+  );
+  await expect(dialog).toBeHidden();
+  expect(etter.antallRom).toBe(4);
+  expect(etter.rom.map(({ romnummer }) => romnummer)).toEqual([1, 2, 3, 4]);
+  expect(etter.rom.flatMap(({ jobbsøkere }) => jobbsøkere).sort()).toEqual(
+    før.rom.flatMap(({ jobbsøkere }) => jobbsøkere).sort(),
+  );
+  expect(etter.oppmøte).toEqual(før.oppmøte);
+
+  // Oppmøtesiden viser de nye romnumrene, og ingen står igjen i rom 5.
+  await page.getByRole('tab', { name: 'Treffgjennomføring' }).click();
+  const oppmøte = page.getByRole('region', { name: 'Oppmøte', exact: true });
+  const flyttet = før.rom[1].jobbsøkere[0];
+  const nyttRom = etter.rom.find(({ jobbsøkere }) =>
+    jobbsøkere.includes(flyttet),
+  )!.romnummer;
+  // mock-js-002 heter Etternavn02 i jobbsøkerlisten.
+  const etternavn = `Etternavn${flyttet.slice(-2)}`;
+  await expect(
+    oppmøte.getByRole('listitem').filter({ hasText: etternavn }),
+  ).toContainText(`Rom ${nyttRom}`);
+  await expect(oppmøte.getByText('Rom 5', { exact: true })).toHaveCount(0);
+});
+
+const åpneSlettedialogPåArbeidsgiverfanen = async (page: Page) => {
+  await gotoApp(page, '/rekrutteringstreff/workop');
+  await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+  await page.getByRole('button', { name: 'Slett', exact: true }).nth(1).click();
+  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
+test('slettedialogen venter på rommene før sletting kan bekreftes', async ({
+  page,
+}) => {
+  let slipp!: () => void;
+  const vent = new Promise<void>((resolve) => {
+    slipp = resolve;
+  });
+  await page.route('**/treffgjennomforing-og-oppfolging', async (route) => {
+    await vent;
+    await route.continue();
+  });
+  const slettekall: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') slettekall.push(request.url());
+  });
+
+  const dialog = await åpneSlettedialogPåArbeidsgiverfanen(page);
+  const status = dialog.getByRole('status');
+  try {
+    await expect(status).toHaveText(
+      'Sjekker om noen jobbsøkere får nytt romnummer.',
+    );
+    // Merker elementet for å sjekke at statusregionen står fast når svaret kommer.
+    await status.evaluate((element) => {
+      element.dataset.testMerke = 'samme';
+    });
+    // Aksel gir knappen navnet «Venter…» mens den laster.
+    await expect(
+      dialog.getByRole('button', { name: 'Venter…' }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Slett', exact: true }),
+    ).toHaveCount(0);
+    await expect(dialog).not.toContainText(romendringVedSlettingTekst);
+  } finally {
+    slipp();
+  }
+  await expect(dialog.getByText(romendringVedSlettingTekst)).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Slett', exact: true }),
+  ).toBeEnabled();
+  await expect(status).toContainText(romendringVedSlettingTekst);
+  await expect(status).toHaveAttribute('data-test-merke', 'samme');
+  expect(slettekall).toEqual([]);
+});
+
+test('slettedialogen sier at romnumrene kan endres når rommene ikke kan hentes', async ({
+  page,
+}) => {
+  await page.route('**/treffgjennomforing-og-oppfolging', (route) =>
+    route.fulfill({ status: 500, body: 'TEKNISK_TESTFEIL' }),
+  );
+  const dialog = await åpneSlettedialogPåArbeidsgiverfanen(page);
+  await expect(
+    dialog.getByText(ukjentRomendringVedSlettingTekst),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Slett', exact: true }),
+  ).toBeEnabled();
+  await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
+});
+
+// Svarer på hentinger av treffgjennomføringen med `førÅpning` til dialogen er
+// åpnet, og holder igjen hentinger som starter etter det til testen slipper dem.
+// Antallet hentinger før dialogen åpnes varierer: det globale SWR-oppsettet har
+// `revalidateOnMount` og `dedupingInterval: 0`, så fanen Arbeidsgivere henter
+// også når den monteres, med mindre den første hentingen pågår ennå.
+const gjennomføringsruter = async (
+  page: Page,
+  førÅpning: (route: Route) => Promise<void>,
+) => {
+  let dialogÅpnet = false;
+  let pågårFør = 0;
+  let sistFør = 0;
+  let antallFør = 0;
+  let antallEtter = 0;
+  let slipp!: () => void;
+  const vent = new Promise<void>((resolve) => {
+    slipp = resolve;
+  });
+  await page.route('**/treffgjennomforing-og-oppfolging', async (route) => {
+    if (!dialogÅpnet) {
+      antallFør += 1;
+      pågårFør += 1;
+      try {
+        await førÅpning(route);
+      } finally {
+        pågårFør -= 1;
+        sistFør = Date.now();
+      }
+      return;
+    }
+    antallEtter += 1;
+    await vent;
+    await route.continue();
+  });
+  return {
+    /** Åpner fanen og venter til rommene fra `førÅpning` ligger i cachen. */
+    åpneFanen: async () => {
+      await gotoApp(page, '/rekrutteringstreff/workop');
+      await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
+      await expect(
+        page.getByRole('button', { name: 'Slett', exact: true }).nth(1),
+      ).toBeVisible();
+      // Fanen kan starte en ny henting litt etter at knappene vises. Vent til
+      // ingen henting har pågått på et sekund, slik at en henting etter
+      // åpningen kommer fra dialogen.
+      await expect
+        .poll(
+          () => antallFør > 0 && pågårFør === 0 && Date.now() - sistFør > 1000,
+          { intervals: [250] },
+        )
+        .toBe(true);
+    },
+    åpneDialogen: async () => {
+      dialogÅpnet = true;
+      await page
+        .getByRole('button', { name: 'Slett', exact: true })
+        .nth(1)
+        .click();
+      return page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+    },
+    antallEtter: () => antallEtter,
+    slipp: () => slipp(),
+  };
+};
+
+test('slettedialogen henter rommene på nytt og advarer etter den nye fordelingen', async ({
+  page,
+}) => {
+  // Før dialogen åpnes, får cachen tomme rom, så ingen ville fått nytt rom.
+  const ruter = await gjennomføringsruter(page, async (route) => {
+    const svar = await route.fetch();
+    const data = await svar.json();
+    await route.fulfill({
+      response: svar,
+      json: {
+        ...data,
+        oppmøte: [],
+        rom: data.rom.map((r: { romnummer: number }) => ({
+          ...r,
+          jobbsøkere: [],
+        })),
+      },
+    });
+  });
+  await ruter.åpneFanen();
+
+  const dialog = await ruter.åpneDialogen();
+  const status = dialog.getByRole('status');
+  try {
+    await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
+    await expect(status).toHaveText(
+      'Sjekker om noen jobbsøkere får nytt romnummer.',
+    );
+    await expect(
+      dialog.getByRole('button', { name: 'Venter…' }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Slett', exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    ruter.slipp();
+  }
+  // Den nye hentingen har jobbsøkere i startrommet, så advarselen vises.
+  await expect(status).toContainText(romendringVedSlettingTekst);
+  await expect(
+    dialog.getByRole('button', { name: 'Slett', exact: true }),
+  ).toBeEnabled();
+});
+
+test('en ny henting etter feil vises som henting, ikke som feil', async ({
+  page,
+}) => {
+  const ruter = await gjennomføringsruter(page, (route) =>
+    route.fulfill({ status: 500, body: 'TEKNISK_TESTFEIL' }),
+  );
+  await ruter.åpneFanen();
+
+  const dialog = await ruter.åpneDialogen();
+  const status = dialog.getByRole('status');
+  try {
+    await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
+    await expect(status).toHaveText(
+      'Sjekker om noen jobbsøkere får nytt romnummer.',
+    );
+    await expect(dialog).not.toContainText(ukjentRomendringVedSlettingTekst);
+    await expect(
+      dialog.getByRole('button', { name: 'Venter…' }),
+    ).toBeDisabled();
+  } finally {
+    ruter.slipp();
+  }
+  await expect(status).toContainText(romendringVedSlettingTekst);
+  await expect(dialog).not.toContainText(ukjentRomendringVedSlettingTekst);
 });
 
 test('arbeidsgiverpanelet oppdaterer tillegg og sletting uten å hente ubrukt gjennomføring', async ({
@@ -246,6 +521,9 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
     .first()
     .click();
   const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+  await expect(dialog).toBeVisible();
+  // Etter at møteoppsettet er lagret, flyttes ingen automatisk.
+  await expect(dialog).not.toContainText(romendringVedSlettingTekst);
   const svar = page.waitForResponse(
     (respons) =>
       respons.request().method() === 'DELETE' &&
@@ -254,8 +532,9 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   expect((await svar).status()).toBe(409);
   await expect(dialog.getByRole('alert')).toContainText(
-    'Arbeidsgiveren har deltakere i startrommet eller registreringer i treffgjennomføringen.',
+    '4 jobbsøkere sitter i Rom 1, der arbeidsgiveren starter. Flytt jobbsøkerne til andre rom under Rom og rotasjon før du sletter arbeidsgiveren.',
   );
+  await expect(dialog).not.toContainText('registrer');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Avbryt' }).click();
   await expect(
@@ -263,24 +542,63 @@ test('MSW blokkerer sletting av arbeidsgiver med deltakere i rommet', async ({
   ).toBeVisible();
 });
 
-test('slettedialog viser korte meldinger uten å tolke backenddetaljer', async ({
-  page,
-}) => {
+const åpneFørsteSlettedialog = async (page: Page) => {
   await åpneRomOgRotasjon(page);
   await page.getByRole('tab', { name: /Arbeidsgivere/ }).click();
   await page
     .getByRole('button', { name: 'Slett', exact: true })
     .first()
     .click();
-  const dialog = page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
-  let status = 409;
+  return page.getByRole('dialog', { name: 'Slett arbeidsgiver' });
+};
+
+test('slettedialog nevner bare registreringene som stopper slettingen', async ({
+  page,
+}) => {
+  const dialog = await åpneFørsteSlettedialog(page);
   await page.route('**/arbeidsgiver/*', (route) =>
     route.request().method() === 'DELETE'
       ? route.fulfill({
-          status,
-          contentType: 'text/plain',
-          body: 'TEKNISK_TESTFEIL',
+          status: 409,
+          json: {
+            title: 'ArbeidsgiverKanIkkeSlettesException',
+            status: 409,
+            hint: 'TEKNISK_TESTFEIL',
+            personerIRom: 0,
+            interesser: 2,
+            intervjufordelinger: 0,
+            vurderinger: 1,
+          },
         })
+      : route.continue(),
+  );
+
+  await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Arbeidsgiveren har 2 registrerte interesser og 1 registrert vurdering. Fjern registreringene før du sletter arbeidsgiveren.',
+  );
+  await expect(dialog).not.toContainText('jobbsøker');
+  await expect(dialog).not.toContainText('intervjufordeling');
+  await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
+});
+
+test('slettedialog bruker den generelle teksten når 409-svaret mangler antall', async ({
+  page,
+}) => {
+  const dialog = await åpneFørsteSlettedialog(page);
+  let svar: { status: number; contentType: string; body: string } = {
+    status: 409,
+    contentType: 'application/json',
+    // Svar fra en backend som ennå ikke sender antall.
+    body: JSON.stringify({
+      title: 'ArbeidsgiverKanIkkeSlettesException',
+      status: 409,
+      hint: 'TEKNISK_TESTFEIL',
+    }),
+  };
+  await page.route('**/arbeidsgiver/*', (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill(svar)
       : route.continue(),
   );
 
@@ -290,7 +608,7 @@ test('slettedialog viser korte meldinger uten å tolke backenddetaljer', async (
   );
   await expect(dialog).not.toContainText('TEKNISK_TESTFEIL');
 
-  status = 500;
+  svar = { status: 500, contentType: 'text/plain', body: 'TEKNISK_TESTFEIL' };
   await dialog.getByRole('button', { name: 'Slett', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText(
     'Kunne ikke slette arbeidsgiveren. Prøv igjen senere.',

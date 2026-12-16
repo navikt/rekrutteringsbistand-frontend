@@ -1,5 +1,6 @@
 import { lagTreffgjennomføring } from './testdata';
 import {
+  erMøteoppsettLagret,
   erStegLåstOpp,
   erStegTilgjengelig,
   finnNærmesteTilgjengeligeSteg,
@@ -8,17 +9,25 @@ import {
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/navigasjon/treffgjennomføringSteg';
 import { expect, test } from '@playwright/test';
 
-test('krever oppmøte før romoppsett og rom før interesser på WorkOp', () => {
+test('krever oppmøte før romoppsett og lagret møteoppsett før interesser på WorkOp', () => {
   const utenOppmøte = lagTreffgjennomføring();
   const medOppmøte = lagTreffgjennomføring({ oppmøte: ['test-person'] });
-  const medRom = lagTreffgjennomføring({
+  // Rommene fordeles allerede ved første oppmøte, før møteoppsettet er lagret.
+  const medRomFraOppmøte = lagTreffgjennomføring({
     oppmøte: ['test-person'],
     rom: [{ romnummer: 1, jobbsøkere: ['test-person'] }],
+  });
+  const medMøteoppsett = lagTreffgjennomføring({
+    ...medRomFraOppmøte,
+    gjeldendeSteg: 'ROM',
   });
   expect(erStegTilgjengelig(2, utenOppmøte, true)).toBe(false);
   expect(erStegTilgjengelig(2, medOppmøte, true)).toBe(true);
   expect(erStegTilgjengelig(3, medOppmøte, true)).toBe(false);
-  expect(erStegTilgjengelig(3, medRom, true)).toBe(true);
+  expect(erStegTilgjengelig(3, medRomFraOppmøte, true)).toBe(false);
+  expect(erStegTilgjengelig(3, medMøteoppsett, true)).toBe(true);
+  expect(erMøteoppsettLagret(medRomFraOppmøte)).toBe(false);
+  expect(erMøteoppsettLagret(medMøteoppsett)).toBe(true);
 });
 
 test('krever interesse før intervjufordeling og vurdering åpnes', () => {
@@ -78,6 +87,7 @@ test('finner nærmeste tilgjengelige steg ved en utilgjengelig lenke', () => {
   const treff = lagTreffgjennomføring({
     oppmøte: ['test-person'],
     rom: [{ romnummer: 1, jobbsøkere: ['test-person'] }],
+    gjeldendeSteg: 'ROM',
   });
   expect(finnNærmesteTilgjengeligeSteg(6, treff, true)).toBe(3);
   expect(finnNærmesteTilgjengeligeSteg(2, treff, false)).toBe(1);

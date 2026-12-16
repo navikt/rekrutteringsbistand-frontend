@@ -396,6 +396,9 @@ test('ber om bekreftelse før manuelle romplasseringer erstattes', async ({
   await page
     .getByRole('button', { name: 'Fordel på nytt', exact: true })
     .click();
+  await expect(dialog).toContainText(
+    'Har du allerede skrevet romnummer på intervjukortene, kan de bli feil.',
+  );
   await dialog.getByRole('button', { name: 'Avbryt' }).click();
   await expect(dialog).toBeHidden();
   expect(await hentFordeling(page)).toEqual(manueltFordelt);
@@ -468,3 +471,21 @@ for (const bredde of [800, 1440, 1920])
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
+
+test('oppmøtesiden viser rommet etter flytting i rom og rotasjon', async ({
+  page,
+}) => {
+  await åpneRomOgRotasjon(page);
+  const navn = await rom(page, 1).getByRole('listitem').first().innerText();
+  await flyttMedMeny(page, navn, 2);
+  await expect(lagringsstatus(page, 'Romfordeling')).toContainText('Lagret');
+
+  await page.getByRole('button', { name: 'Oppmøte', exact: true }).click();
+  // Navnet i romkortet har deltakernummer foran, slik som i oppmøtelisten.
+  await expect(
+    page
+      .getByRole('region', { name: 'Oppmøte', exact: true })
+      .getByRole('listitem')
+      .filter({ hasText: navn }),
+  ).toContainText('Rom 2');
+});

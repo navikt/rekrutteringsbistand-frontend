@@ -183,6 +183,10 @@ const RomOgRotasjon: FC<Props> = ({
             Alle manuelle romplasseringer erstattes. De fremmøtte fordeles på
             nytt i registrert rekkefølge, så flere kan få et annet rom.
           </BodyLong>
+          <BodyLong>
+            Har du allerede skrevet romnummer på intervjukortene, kan de bli
+            feil. Sjekk kortene etterpå.
+          </BodyLong>
           <BodyShort weight='semibold'>
             Interesser, intervjufordeling og vurderinger beholdes.
           </BodyShort>
