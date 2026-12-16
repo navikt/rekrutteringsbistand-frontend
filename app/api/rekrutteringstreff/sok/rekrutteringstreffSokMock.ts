@@ -320,6 +320,23 @@ const navngitteSokTreff: RekrutteringstreffSokTreff[] = [
     antallJobbsøkere: 12,
     antallJobbsøkereSvartJa: 3,
   }),
+  lagNavngittTreff({
+    id: 'workop-ferdig',
+    tittel: 'WorkOp med ferdige intervjuer',
+    kategori: RekrutteringstreffKategori.WORKOP,
+    beskrivelse: 'Alle intervjuene er ferdige, og oppsummeringen er klar.',
+    status: RekrutteringstreffStatus.FULLFØRT,
+    fraTid: '2025-12-10T09:00:00+01:00',
+    tilTid: '2025-12-10T12:00:00+01:00',
+    svarfrist: '2025-12-09T07:00:00+01:00',
+    sistEndret: '2025-12-10T13:00:00+01:00',
+    gateadresse: 'Malmøgata 1',
+    postnummer: '5555',
+    poststed: 'Kristiansand S',
+    antallArbeidsgivere: 5,
+    antallJobbsøkere: 30,
+    antallJobbsøkereSvartJa: 4,
+  }),
 ];
 
 const treff: RekrutteringstreffSokTreff[] = [

@@ -307,6 +307,23 @@ export const rekrutteringstreffMock = (id: string): RekrutteringstreffDTO => {
     };
   }
 
+  if (id === 'workop-ferdig') {
+    return {
+      ...baseTreff,
+      id: 'workop-ferdig',
+      tittel: 'WorkOp med ferdige intervjuer',
+      kategori: RekrutteringstreffKategori.WORKOP,
+      status: RekrutteringstreffStatus.FULLFØRT,
+      fraTid: iso(gårsdagensDato, '09:00:00'),
+      tilTid: iso(gårsdagensDato, '12:00:00'),
+      svarfrist: iso(gårsdagensDato, '07:00:00'),
+      antallArbeidsgivere: 5,
+      antallJobbsøkere: 30,
+      antallJobbsøkereSvartJa: 4,
+      antallJobbsøkereFåttJobb: 2,
+    };
+  }
+
   if (id === 'workop-publiseringsklart-utkast') {
     return {
       ...baseTreff,

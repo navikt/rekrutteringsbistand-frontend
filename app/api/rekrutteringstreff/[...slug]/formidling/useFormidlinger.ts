@@ -247,6 +247,25 @@ const mockWorkOpFormidlinger: Formidling[] = [
   },
 ];
 
+const mockWorkOpFerdigFormidlinger: Formidling[] = [
+  {
+    id: 'workop-ferdig-formidling-test-1',
+    opprettetTidspunkt: '2025-12-10T13:15:00',
+    personTreffId: 'mock-js-001',
+    arbeidsgiverTreffId: 'workop-arbeidsgiver-test-1',
+    fødselsnummer: 'TEST-FNR-001',
+    fornavn: 'Marius',
+    etternavn: 'Etternavn01',
+    orgnr: 'TEST-ORG-WORKOP-1',
+    orgnavn: 'Eksempelbakeriet AS',
+    stillingId: 'workop-formidling-stilling-1',
+    yrkestittel: 'Testyrke',
+    sperret: false,
+    opprettetAvNavn: 'Testperson Test',
+    opprettetAvNavIdent: 'TestIdent',
+  },
+];
+
 function lagMittKontorFormidlingerForTreff(treffId: string): Formidling[] {
   switch (treffId) {
     case 'utkast':
@@ -342,13 +361,15 @@ const lagFormidlingListeMockHandler =
     const valgteArbeidsgivere = url.searchParams.getAll('arbeidsgiver');
 
     let resultat =
-      treffId === 'workop'
-        ? kunMittKontor
-          ? mockWorkOpFormidlinger.slice(0, 1)
-          : mockWorkOpFormidlinger
-        : kunMittKontor
-          ? lagMittKontorFormidlingerForTreff(treffId)
-          : mockFormidlinger;
+      treffId === 'workop-ferdig'
+        ? mockWorkOpFerdigFormidlinger
+        : treffId === 'workop'
+          ? kunMittKontor
+            ? mockWorkOpFormidlinger.slice(0, 1)
+            : mockWorkOpFormidlinger
+          : kunMittKontor
+            ? lagMittKontorFormidlingerForTreff(treffId)
+            : mockFormidlinger;
     if (valgteArbeidsgivere.length > 0) {
       resultat = resultat.filter((f) => valgteArbeidsgivere.includes(f.orgnr));
     }

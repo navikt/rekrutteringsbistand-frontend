@@ -11,6 +11,10 @@
 import { rekrutteringstreffMock } from '@/app/api/rekrutteringstreff/[...slug]/rekrutteringstreffMock';
 import { startRomfordeling } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import {
+  lagWorkOpFerdigTreffgjennomføring,
+  WORKOP_FERDIG_TREFF_ID,
+} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/workOpFerdigMock.msw';
 import { treffgjennomføringStore } from '@/app/api/rekrutteringstreff/mswState';
 import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
 
@@ -33,6 +37,9 @@ const lagTreffgjennomføringStartdata = (
   rekrutteringstreffId: string,
   arbeidsgiverTreffIder: string[],
 ): TreffgjennomføringDTO => {
+  if (rekrutteringstreffId === WORKOP_FERDIG_TREFF_ID) {
+    return lagWorkOpFerdigTreffgjennomføring(arbeidsgiverTreffIder);
+  }
   const fremmøtte =
     rekrutteringstreffId === WORKOP_TREFF_ID
       ? lagFremmøttePersonTreffIder()
