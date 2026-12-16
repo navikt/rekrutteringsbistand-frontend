@@ -53,6 +53,7 @@ const KandidatlisteDataHenter: FC<{
     fritekstSøk,
     internStatus,
     hendelseFilter,
+    aldersgruppe,
     visSlettede,
     setAntallPerKategoriPerFilter,
   } = useKandidatlisteFilterContext();
@@ -64,6 +65,7 @@ const KandidatlisteDataHenter: FC<{
     fritekst: fritekstSøk,
     internStatus,
     kandidatlisteHendelseType: hendelseFilter,
+    aldersgruppe,
     visSlettede: visSlettede === 'true',
   });
 

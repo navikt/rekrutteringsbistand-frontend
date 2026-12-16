@@ -6,6 +6,11 @@ export enum Kandidatlistestatus {
   Lukket = 'LUKKET',
 }
 
+export enum Aldersgruppe {
+  UNDER_30 = 'UNDER_30',
+  OVER_30 = 'OVER_30',
+}
+
 export type kandidaterPaginertSchemaDTO = z.infer<
   typeof kandidaterPaginertSchema
 >;
@@ -48,7 +53,7 @@ const kandidaterSchema = z.object({
   lagtTilAv: z.object({ ident: z.string(), navn: z.string() }),
   fornavn: z.string(),
   etternavn: z.string(),
-  fodselsdato: z.string(),
+  fodselsdato: z.string().nullable(),
   fodselsnr: z.string().nullable(),
   utfall: z.string(),
   telefon: z.string().nullable(),
@@ -130,6 +135,7 @@ const antallPerKategoriPerFilterSchema = z.object({
   internStatus: z.record(z.string(), z.number()),
   visSlettede: z.record(z.string(), z.number()),
   kandidatlisteHendelseType: z.record(z.string(), z.number()),
+  aldersgruppe: z.record(z.enum(Aldersgruppe), z.number()).optional(),
 });
 
 export const kandidatlisteKandidaterResponseSchema = z.object({

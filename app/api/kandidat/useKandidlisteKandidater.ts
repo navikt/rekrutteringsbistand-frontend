@@ -1,6 +1,9 @@
 'use client';
 
-import { kandidatlisteKandidaterResponseSchema } from './schema.zod';
+import {
+  Aldersgruppe,
+  kandidatlisteKandidaterResponseSchema,
+} from './schema.zod';
 import { KandidatAPI } from '@/app/api/api-routes';
 import { StillingsDataDTO } from '@/app/api/stilling/rekrutteringsbistandstilling/[slug]/stilling.dto';
 import { RekrutteringsbistandStillingSchemaDTO } from '@/app/api/stillings-sok/schema/rekrutteringsbistandStillingSchema.zod';
@@ -61,6 +64,7 @@ interface KandidatlisteKandidaterBody {
   fritekst?: string;
   internStatus?: string[];
   kandidatlisteHendelseType?: string[];
+  aldersgruppe?: Aldersgruppe[];
   visSlettede: boolean;
 }
 
@@ -82,9 +86,7 @@ export function useMutateKandidlisteKandidater() {
 
 export const useKandidlisteKandidater = (
   stillingsData:
-    | RekrutteringsbistandStillingSchemaDTO
-    | StillingsDataDTO
-    | undefined,
+    RekrutteringsbistandStillingSchemaDTO | StillingsDataDTO | undefined,
   erEier: boolean | undefined,
   options: {
     side?: number;
@@ -93,6 +95,7 @@ export const useKandidlisteKandidater = (
     fritekst?: string;
     internStatus?: string[];
     kandidatlisteHendelseType?: string[];
+    aldersgruppe?: Aldersgruppe[];
     visSlettede?: boolean;
   } = {},
 ) => {
@@ -103,6 +106,7 @@ export const useKandidlisteKandidater = (
     fritekst = '',
     internStatus = [],
     kandidatlisteHendelseType = [],
+    aldersgruppe = [],
     visSlettede = false,
   } = options;
 
@@ -134,6 +138,7 @@ export const useKandidlisteKandidater = (
           kandidatlisteHendelseType.length > 0
             ? kandidatlisteHendelseType
             : undefined,
+        aldersgruppe: aldersgruppe.length > 0 ? aldersgruppe : undefined,
         visSlettede,
       }
     : null;
