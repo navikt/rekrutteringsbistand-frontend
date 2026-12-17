@@ -21,6 +21,7 @@ import {
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockDomene.msw';
 import { hentEllerOpprettTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringMockTilstand.msw';
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { WORKOP_FERDIG_TREFF_ID } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/workOpFerdigMock.msw';
 import { byggMswScopeKey } from '@/app/api/rekrutteringstreff/mswScope';
 import {
   ArbeidsgiversBehovStore,
@@ -57,7 +58,9 @@ export const mockHentArbeidsgivereForTreff = (
   const stored = arbeidsgiverStore.get(scopeKey);
   if (stored !== undefined) return stored;
   if (erNyopprettetUtkast(treffId)) return [];
-  if (treffId === 'workop') return workOpArbeidsgivere();
+  if (treffId === 'workop' || treffId === WORKOP_FERDIG_TREFF_ID) {
+    return workOpArbeidsgivere();
+  }
   return arbeidsgivereMock();
 };
 

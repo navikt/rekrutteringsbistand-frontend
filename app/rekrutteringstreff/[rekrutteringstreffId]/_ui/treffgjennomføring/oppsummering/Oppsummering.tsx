@@ -5,6 +5,7 @@ import type { StegBasisProps } from '@/app/rekrutteringstreff/[rekrutteringstref
 import Stegnavigasjon from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/navigasjon/Stegnavigasjon';
 import OppsummeringNøkkeltall from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/OppsummeringNøkkeltall';
 import OppsummeringPerArbeidsgiver from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/OppsummeringPerArbeidsgiver';
+import OppsummeringPerJobbsøker from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/OppsummeringPerJobbsøker';
 import { lagOppsummering } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/lagOppsummering';
 import { lagVurderingsoversikt } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/vurderingOgOppfølging/vurderingsoversikt';
 import {
@@ -36,15 +37,21 @@ export default function Oppsummering({
     error: formidlingerFeil,
   } = useFormidlingerForTreffgjennomføring(rekrutteringstreffId);
 
+  const registreringer = useMemo(
+    () =>
+      lagVurderingsoversikt({
+        treffgjennomføring,
+        arbeidsgivere,
+        jobbsøkere,
+        formidlinger: formidlingerData,
+      }),
+    [treffgjennomføring, arbeidsgivere, jobbsøkere, formidlingerData],
+  );
+
   const oppsummering = useMemo(
     () =>
       lagOppsummering({
-        registreringer: lagVurderingsoversikt({
-          treffgjennomføring,
-          arbeidsgivere,
-          jobbsøkere,
-          formidlinger: formidlingerData,
-        }),
+        registreringer,
         antallMøtt: treffgjennomføring.oppmøte.length,
         antallPåmeldte,
         antallIntervjuer: treffgjennomføring.intervjufordelinger.reduce(
@@ -52,13 +59,7 @@ export default function Oppsummering({
           0,
         ),
       }),
-    [
-      treffgjennomføring,
-      arbeidsgivere,
-      jobbsøkere,
-      formidlingerData,
-      antallPåmeldte,
-    ],
+    [registreringer, treffgjennomføring, antallPåmeldte],
   );
 
   return (
@@ -92,6 +93,16 @@ export default function Oppsummering({
               <OppsummeringNøkkeltall oppsummering={oppsummering} />
               <OppsummeringPerArbeidsgiver
                 rader={oppsummering.perArbeidsgiver}
+                registreringer={registreringer}
+                treffgjennomføring={treffgjennomføring}
+                formidlingerFeil={Boolean(formidlingerFeil)}
+              />
+              <OppsummeringPerJobbsøker
+                rekrutteringstreffId={rekrutteringstreffId}
+                treffgjennomføring={treffgjennomføring}
+                registreringer={registreringer}
+                fremmøtte={jobbsøkere}
+                formidlingerFeil={Boolean(formidlingerFeil)}
               />
             </VStack>
           )}
