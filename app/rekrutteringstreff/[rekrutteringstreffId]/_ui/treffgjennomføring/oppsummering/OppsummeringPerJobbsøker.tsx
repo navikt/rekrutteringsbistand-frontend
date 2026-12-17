@@ -7,7 +7,6 @@ import { FRYST_KOLONNE_KLASSE } from '@/app/rekrutteringstreff/[rekrutteringstre
 import OppsummeringPerJobbsøkerUtskrift from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/OppsummeringPerJobbsøkerUtskrift';
 import {
   formaterPersonlinje,
-  type Jobbsøkeroppsummering,
   lagOppsummeringPerJobbsøker,
   type Personlinje,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppsummering/lagOppsummeringPerJobbsøker';
@@ -75,7 +74,7 @@ const OppsummeringPerJobbsøker: FC<Props> = ({
   formidlingerFeil,
 }) => {
   const påmeldte = usePåmeldteUtenOppmøte(rekrutteringstreffId);
-  const [valgt, setValgt] = useState<Jobbsøkeroppsummering | null>(null);
+  const [valgtId, setValgtId] = useState<string | null>(null);
   const [visUtskrift, setVisUtskrift] = useState(false);
 
   const oppsummering = useMemo(
@@ -88,6 +87,8 @@ const OppsummeringPerJobbsøker: FC<Props> = ({
       }),
     [registreringer, treffgjennomføring, fremmøtte, påmeldte.data],
   );
+  const valgt =
+    oppsummering.jobbsøkere.find((j) => j.personTreffId === valgtId) ?? null;
 
   return (
     <VStack gap='space-16'>
@@ -151,7 +152,7 @@ const OppsummeringPerJobbsøker: FC<Props> = ({
                           aria-haspopup='dialog'
                           className='cursor-pointer text-left'
                           onClick={() => {
-                            setValgt(jobbsøker);
+                            setValgtId(jobbsøker.personTreffId);
                             setVisUtskrift(true);
                           }}
                         >
