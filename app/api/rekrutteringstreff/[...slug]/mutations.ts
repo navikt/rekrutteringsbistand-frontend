@@ -33,6 +33,7 @@ export const OppdaterRekrutteringstreffSchema = z.object({
   fylkesnummer: z.string().nullable().optional(),
   tittelKiLoggId: z.string().nullable().optional(),
   lagreLikevel: z.boolean().optional(),
+  synligISøk: z.boolean().nullable().optional(),
 });
 
 export type OppdaterRekrutteringstreffDTO = z.infer<

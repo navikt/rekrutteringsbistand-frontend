@@ -1,8 +1,8 @@
 'use client';
 
-import KiAnalyseIntro from './ki/KiAnalyseIntro';
-import KiAnalysePanel from './ki/KiAnalysePanel';
-import { useFormFeltMedKiValidering } from './useFormFeltMedKiValidering';
+import KiAnalyseIntro from '../ki/KiAnalyseIntro';
+import KiAnalysePanel from '../ki/KiAnalysePanel';
+import { useFormFeltMedKiValidering } from '../useFormFeltMedKiValidering';
 import { useInnlegg } from '@/app/api/rekrutteringstreff/[...slug]/innlegg/useInnlegg';
 import { useRekrutteringstreffContext } from '@/app/rekrutteringstreff/_providers/RekrutteringstreffContext';
 import { useLagringsStatus } from '@/components/autolagre/LagringsStatusContext';

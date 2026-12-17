@@ -1,10 +1,10 @@
 'use client';
 
+import { useAutoAdjustEndTime } from '../hooks/useAutoAdjustEndTime';
+import { useFilteredTimeOptions } from '../hooks/useFilteredTimeOptions';
+import DatoTidRad from '../tidspunkt/DatoTidRad';
+import { rekrutteringstreffVarighet } from '../tidspunkt/varighet';
 import { RekrutteringstreffFormValues } from './RekrutteringstreffForm';
-import { useAutoAdjustEndTime } from './hooks/useAutoAdjustEndTime';
-import { useFilteredTimeOptions } from './hooks/useFilteredTimeOptions';
-import DatoTidRad from './tidspunkt/DatoTidRad';
-import { rekrutteringstreffVarighet } from './tidspunkt/varighet';
 import { BodyShort, Heading } from '@navikt/ds-react';
 import { useEffect, useMemo } from 'react';
 import { Control, useFormContext, useWatch } from 'react-hook-form';

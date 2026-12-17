@@ -1,5 +1,5 @@
-import type { RekrutteringstreffFormValues } from '../RekrutteringstreffForm';
 import { isGyldigTid, kombinerDatoOgTid } from '../tidspunkt/utils';
+import type { RekrutteringstreffFormValues } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/RekrutteringstreffForm';
 import { addHours, format, startOfDay } from 'date-fns';
 import { useCallback } from 'react';
 import { UseFormSetValue } from 'react-hook-form';

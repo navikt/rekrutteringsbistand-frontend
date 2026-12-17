@@ -1,8 +1,8 @@
 'use client';
 
-import StedForm from './StedForm';
-import SvarfristForm from './SvarfristForm';
-import TidspunktForm from './TidspunktForm';
+import StedForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/StedForm';
+import SvarfristForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/SvarfristForm';
+import TidspunktForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/TidspunktForm';
 import { Box, Heading } from '@navikt/ds-react';
 import { useFormContext } from 'react-hook-form';
 

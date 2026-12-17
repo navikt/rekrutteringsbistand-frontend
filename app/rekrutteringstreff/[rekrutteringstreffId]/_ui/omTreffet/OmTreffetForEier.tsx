@@ -21,6 +21,7 @@ import {
   RekrutteringstreffStatus,
 } from '@/app/rekrutteringstreff/_types/constants';
 import RekrutteringstreffDelingslenker from '@/app/rekrutteringstreff/_ui/RekrutteringstreffDelingslenker';
+import RekrutteringstreffSynligISøkSwitch from '@/app/rekrutteringstreff/_ui/RekrutteringstreffSynligISøkSwitch';
 import {
   datostrengTilDato,
   formaterDatoUkedag,
@@ -82,12 +83,21 @@ const OmTreffetForEier: FC = () => {
                 <Heading level='1' size='large'>
                   {rekrutteringstreff.tittel}
                 </Heading>
-                {rekrutteringstreff.status ===
-                  RekrutteringstreffStatus.PUBLISERT && (
-                  <RekrutteringstreffDelingslenker
-                    rekrutteringstreffData={rekrutteringstreff}
-                  />
-                )}
+                <div className={'flex flex-wrap items-center gap-4'}>
+                  {rekrutteringstreff.kategori ===
+                    RekrutteringstreffKategori.WORKOP && (
+                    <RekrutteringstreffSynligISøkSwitch
+                      rekrutteringstreff={rekrutteringstreff}
+                      onOppdatert={rekrutteringstreffHook.mutate}
+                    />
+                  )}
+                  {rekrutteringstreff.status ===
+                    RekrutteringstreffStatus.PUBLISERT && (
+                    <RekrutteringstreffDelingslenker
+                      rekrutteringstreffData={rekrutteringstreff}
+                    />
+                  )}
+                </div>
               </div>
               <RekrutteringstreffHeaderDetalj
                 rekrutteringstreff={rekrutteringstreff}

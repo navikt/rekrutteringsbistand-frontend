@@ -1,8 +1,8 @@
 'use client';
 
-import KiAnalyseIntro from './ki/KiAnalyseIntro';
-import KiAnalysePanel from './ki/KiAnalysePanel';
-import { useFormFeltMedKiValidering } from './useFormFeltMedKiValidering';
+import KiAnalyseIntro from '../ki/KiAnalyseIntro';
+import KiAnalysePanel from '../ki/KiAnalysePanel';
+import { useFormFeltMedKiValidering } from '../useFormFeltMedKiValidering';
 import { MAX_TITLE_LENGTH } from '@/app/api/rekrutteringstreff/[...slug]/mutations';
 import { useRekrutteringstreffData } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/useRekrutteringstreffData';
 import { XMarkIcon } from '@navikt/aksel-icons';

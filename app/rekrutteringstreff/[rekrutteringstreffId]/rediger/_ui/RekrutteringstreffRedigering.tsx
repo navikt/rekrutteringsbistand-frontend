@@ -1,10 +1,12 @@
 'use client';
 
-import InnleggForm from './InnleggForm';
 import PraktiskeForhold from './Praktiskeforhold';
-import TittelForm from './TittelForm';
 import ArbeidsgiverePanel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/arbeidsgiver/ArbeidsgiverePanel';
 import { useRekrutteringstreffData } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/useRekrutteringstreffData';
+import InnleggForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/InnleggForm';
+import SynligISøkForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/SynligISøkForm';
+import TittelForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/TittelForm';
+import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
 import { Box, Heading } from '@navikt/ds-react';
 import { FC } from 'react';
 
@@ -16,7 +18,11 @@ interface RekrutteringstreffRedigeringProps {
 const RekrutteringstreffRedigering: FC<RekrutteringstreffRedigeringProps> = ({
   onUpdated,
 }) => {
-  const { harPublisert, oppdaterData } = useRekrutteringstreffData();
+  const {
+    harPublisert,
+    oppdaterData,
+    treff: rekrutteringstreff,
+  } = useRekrutteringstreffData();
 
   const håndterOppdatert = async () => {
     oppdaterData();
@@ -24,52 +30,57 @@ const RekrutteringstreffRedigering: FC<RekrutteringstreffRedigeringProps> = ({
   };
 
   return (
-    <div className='mx-auto max-w-[64rem] space-y-8'>
-      <Box
-        background='neutral-soft'
-        borderColor='neutral-subtle'
-        borderRadius='12'
-        borderWidth='1'
-        padding='space-24'
-      >
+    <div className='mx-auto max-w-5xl space-y-8'>
+      <RekrutteringstreffRedigeringBox>
         <TittelForm onUpdated={håndterOppdatert} />
-      </Box>
-      <Box
-        background='neutral-soft'
-        borderColor='neutral-subtle'
-        borderRadius='12'
-        borderWidth='1'
-        padding='space-24'
-      >
+      </RekrutteringstreffRedigeringBox>
+      <RekrutteringstreffRedigeringBox>
         <PraktiskeForhold />
-      </Box>
-      <Box
-        background='neutral-soft'
-        borderColor='neutral-subtle'
-        borderRadius='12'
-        borderWidth='1'
-        padding='space-24'
-        className='space-y-4'
-      >
+      </RekrutteringstreffRedigeringBox>
+      <RekrutteringstreffRedigeringBox>
         <InnleggForm onUpdated={håndterOppdatert} />
-      </Box>
+      </RekrutteringstreffRedigeringBox>
       {!harPublisert && (
-        <Box
-          background='neutral-soft'
-          borderColor='neutral-subtle'
-          borderRadius='12'
-          borderWidth='1'
-          padding='space-24'
-          className='space-y-4'
-        >
-          <Heading level='2' size='medium'>
-            Arbeidsgivere
-          </Heading>
-          <ArbeidsgiverePanel />
-        </Box>
+        <>
+          <RekrutteringstreffRedigeringBox>
+            <Heading level='2' size='medium'>
+              Arbeidsgivere
+            </Heading>
+            <ArbeidsgiverePanel />
+          </RekrutteringstreffRedigeringBox>
+          {rekrutteringstreff?.kategori ===
+            RekrutteringstreffKategori.WORKOP && (
+            <RekrutteringstreffRedigeringBox>
+              <SynligISøkForm></SynligISøkForm>
+            </RekrutteringstreffRedigeringBox>
+          )}
+        </>
       )}
+
       <div aria-hidden className='h-80' />
     </div>
+  );
+};
+
+interface RekrutteringstreffRedigeringBoxProps {
+  children?: React.ReactNode;
+  className?: string;
+}
+
+const RekrutteringstreffRedigeringBox: FC<
+  RekrutteringstreffRedigeringBoxProps
+> = ({ children, className }) => {
+  return (
+    <Box
+      background='neutral-soft'
+      borderColor='neutral-subtle'
+      borderRadius='12'
+      borderWidth='1'
+      padding='space-24'
+      className={`space-y-4 ${className}`}
+    >
+      {children}
+    </Box>
   );
 };
 

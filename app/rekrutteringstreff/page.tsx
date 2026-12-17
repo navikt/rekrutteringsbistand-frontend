@@ -3,7 +3,7 @@ import { RekrutteringstreffSøkProvider } from './_providers/RekrutteringstreffS
 import RekrutteringstreffSøk from './_ui/RekrutteringstreffSøk';
 import RekrutteringstreffSøkLayout from './_ui/RekrutteringstreffSøkLayout';
 import Rekrutteringstreff from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/Rekrutteringstreff';
-import RekrutteringstreffForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/RekrutteringstreffForm';
+import RekrutteringstreffForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/RekrutteringstreffForm';
 import { RekrutteringstreffProvider } from '@/app/rekrutteringstreff/_providers/RekrutteringstreffContext';
 import WindowView from '@/components/window/WindowView';
 

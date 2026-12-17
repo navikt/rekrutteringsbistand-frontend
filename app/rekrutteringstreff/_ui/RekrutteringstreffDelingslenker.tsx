@@ -40,6 +40,7 @@ const RekrutteringstreffDelingslenker: FC<IRekrutteringstreffDelingslenker> = ({
         type='button'
         size='small'
         variant='primary'
+        className='h-fit'
         icon={<ArrowForwardIcon aria-hidden />}
         aria-expanded={åpen}
         aria-controls={åpen ? popoverId : undefined}

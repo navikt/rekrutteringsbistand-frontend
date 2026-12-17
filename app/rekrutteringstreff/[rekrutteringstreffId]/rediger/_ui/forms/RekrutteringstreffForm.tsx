@@ -30,6 +30,7 @@ export type RekrutteringstreffFormValues = {
   tilTid?: string;
   svarfristDato?: Date | null;
   svarfristTid?: string;
+  synligISøk?: boolean | null;
 };
 
 export default function RekrutteringstreffForm({
@@ -89,5 +90,7 @@ function tilFormValues(
 
     svarfristDato,
     svarfristTid: svarfrist ? format(svarfrist, 'HH:mm') : '10:00',
+
+    synligISøk: treff.synligISøk,
   };
 }

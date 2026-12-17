@@ -6,7 +6,7 @@ import {
 } from '@/app/api/rekrutteringstreff/[...slug]/mutations';
 import { useRekrutteringstreff } from '@/app/api/rekrutteringstreff/[...slug]/useRekrutteringstreff';
 import { useRekrutteringstreffData } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/useRekrutteringstreffData';
-import type { RekrutteringstreffFormValues } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/RekrutteringstreffForm';
+import type { RekrutteringstreffFormValues } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/RekrutteringstreffForm';
 import { toIso as toIsoUtil } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/tidspunkt/utils';
 import { useRekrutteringstreffContext } from '@/app/rekrutteringstreff/_providers/RekrutteringstreffContext';
 import { useCallback } from 'react';
@@ -81,6 +81,7 @@ export function useLagreRekrutteringstreff() {
         lagreLikevel:
           formVerdier.tittelKiFeil === false ||
           formVerdier.tittelGodkjent === true,
+        synligISøk: formVerdier.synligISøk ?? treff?.synligISøk ?? null,
       };
     }, [getValues, treff]);
 
@@ -101,7 +102,8 @@ export function useLagreRekrutteringstreff() {
       dto.kommune === treff?.kommune &&
       dto.kommunenummer === treff?.kommunenummer &&
       dto.fylke === treff?.fylke &&
-      dto.fylkesnummer === treff?.fylkesnummer;
+      dto.fylkesnummer === treff?.fylkesnummer &&
+      dto.synligISøk === treff?.synligISøk;
 
     if (erUendret) {
       return;

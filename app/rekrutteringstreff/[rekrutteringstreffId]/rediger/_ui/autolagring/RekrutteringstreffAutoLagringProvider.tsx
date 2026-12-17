@@ -1,11 +1,11 @@
 'use client';
 
-import type { RekrutteringstreffFormValues } from '../RekrutteringstreffForm';
 import { useLagreInnlegg } from '../hooks/lagring/useLagreInnlegg';
 import { useLagreRekrutteringstreff } from '../hooks/lagring/useLagreRekrutteringstreff';
 import { erPublisert } from '../hooks/utils';
 import { useRekrutteringstreffValidering } from '../hooks/validering/useRekrutteringstreffValidering';
 import { useRekrutteringstreffData } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/useRekrutteringstreffData';
+import type { RekrutteringstreffFormValues } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/RekrutteringstreffForm';
 import AutoLagre, {
   AutoLagreRenderState,
 } from '@/components/autolagre/AutoLagre';

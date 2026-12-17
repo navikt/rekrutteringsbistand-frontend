@@ -170,6 +170,7 @@ export const RekrutteringstreffBaseSchema = z.object({
   eierOgKontor: z.array(EierOgKontorSchema),
   sistEndret: z.string(),
   sistEndretAv: z.string(),
+  synligISøk: z.boolean(),
 });
 
 export const RekrutteringstreffUtenHendelserSchema =

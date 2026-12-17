@@ -1,19 +1,14 @@
 'use client';
 
+import { useFilteredTimeOptions } from '../hooks/useFilteredTimeOptions';
+import DatoTidRad from '../tidspunkt/DatoTidRad';
+import { isGyldigTid, kombinerDatoOgTid } from '../tidspunkt/utils';
 import { RekrutteringstreffFormValues } from './RekrutteringstreffForm';
-import { useFilteredTimeOptions } from './hooks/useFilteredTimeOptions';
-import DatoTidRad from './tidspunkt/DatoTidRad';
-import { isGyldigTid, kombinerDatoOgTid } from './tidspunkt/utils';
 import { useRekrutteringstreffData } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/useRekrutteringstreffData';
 import { Heading } from '@navikt/ds-react';
 import { format, parseISO } from 'date-fns';
 import { useEffect } from 'react';
 import { Control, useFormContext, useWatch } from 'react-hook-form';
-
-export type SvarfristFormFields = {
-  svarfristDato: Date | null;
-  svarfristTid: string;
-};
 
 const toDate = (iso?: string | null) => (iso ? parseISO(iso) : null);
 const toHHmm = (iso?: string | null) =>

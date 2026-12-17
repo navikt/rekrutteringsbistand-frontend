@@ -39,5 +39,6 @@ export const oppdaterRekrutteringstreffMock = (
     ],
     sistEndret: '2025-10-11T10:37:28+02:00',
     sistEndretAv: 'A123456',
+    synligISøk: true,
   };
 };
