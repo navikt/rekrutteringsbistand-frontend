@@ -62,10 +62,6 @@ interface Props {
   formidlingerFeil: boolean;
 }
 
-/**
- * Tabell med én rad per jobbsøker som møtte. Navnet åpner oppsummeringen for
- * den ene jobbsøkeren, med forhåndsvisning og utskrift.
- */
 const OppsummeringPerJobbsøker: FC<Props> = ({
   rekrutteringstreffId,
   treffgjennomføring,

@@ -62,10 +62,6 @@ interface Props {
   formidlingerFeil: boolean;
 }
 
-/**
- * Forhåndsvisning og utskrift av oppsummeringen for én jobbsøker, til bruk
- * når veilederen følger opp jobbsøkeren etter treffet.
- */
 const OppsummeringPerJobbsøkerUtskrift: FC<Props> = ({
   jobbsøker,
   åpen,

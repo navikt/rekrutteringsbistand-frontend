@@ -95,7 +95,6 @@ export const Summelinje: FC<{ sum: Vurderingssum; visFormidlet?: boolean }> = ({
   </HStack>
 );
 
-/** Liste over registreringene, med tydelig skille mellom hver. */
 export const Registreringsliste: FC<{
   etikett: string;
   children: ReactNode;

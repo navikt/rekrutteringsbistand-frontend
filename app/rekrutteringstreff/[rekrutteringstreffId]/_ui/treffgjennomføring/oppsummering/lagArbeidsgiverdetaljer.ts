@@ -27,7 +27,6 @@ export interface Arbeidsgiverdetaljer {
   arbeidsgiverTreffId: string;
   navn: string;
   sum: Vurderingssum;
-  /** Jobbsøkere med vurdering eller formidling hos arbeidsgiveren. */
   registreringer: Jobbsøkerregistrering[];
   /** Jobbsøkere med bare interesse eller intervju, uten vurdering. Vises etter registreringene. */
   interesserUtenVurdering: JobbsøkerUtenVurdering[];

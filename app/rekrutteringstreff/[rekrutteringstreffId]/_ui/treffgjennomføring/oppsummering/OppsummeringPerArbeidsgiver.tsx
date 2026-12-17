@@ -16,10 +16,6 @@ interface Props {
   formidlingerFeil: boolean;
 }
 
-/**
- * Tabell med én rad per arbeidsgiver. Navnet åpner oppsummeringen for den ene
- * arbeidsgiveren, med forhåndsvisning og utskrift.
- */
 export default function OppsummeringPerArbeidsgiver({
   rader,
   registreringer,

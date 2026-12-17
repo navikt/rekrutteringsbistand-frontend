@@ -51,7 +51,6 @@ export interface Vurderingssum {
   kanskje: number;
   ikkeAktuell: number;
   avtaltIntervju: number;
-  /** Antall arbeidsgivere jobbsøkeren er formidlet til. */
   formidlet: number;
 }
 
@@ -67,7 +66,6 @@ export const formaterPersonlinje = ({ navn, deltakernummer }: Personlinje) =>
 
 export interface Jobbsøkeroppsummering extends Personlinje {
   sum: Vurderingssum;
-  /** Arbeidsgivere med vurdering eller formidling. */
   registreringer: Arbeidsgiverregistrering[];
   /** Arbeidsgivere med bare interesse eller intervju, uten vurdering. Vises etter registreringene. */
   interesserUtenVurdering: UvurdertInteresse[];
@@ -84,7 +82,6 @@ interface Grunnlag {
     TreffgjennomføringDTO,
     'deltakernummer' | 'intervjufordelinger'
   >;
-  /** Jobbsøkerne som møtte opp. */
   fremmøtte: JobbsøkerDTO[];
   /** Jobbsøkere som ikke er registrert som fremmøtt. Bare de som har svart ja, tas med. */
   ikkeFremmøtte: JobbsøkerDTO[];
@@ -201,12 +198,6 @@ const grupperPerJobbsøker = (
   return perJobbsøker;
 };
 
-/**
- * Lager tabellen «Per jobbsøker» og utskriften for hver enkelt. Hver fremmøtt jobbsøker får
- * arbeidsgiverne hen er vurdert eller formidlet hos, og deretter arbeidsgiverne
- * hen bare ønsket å møte eller hadde intervju med uten vurdering. Jobbsøkerne
- * sorteres på navn. Til slutt kommer de som svarte ja, men ikke møtte.
- */
 export const lagOppsummeringPerJobbsøker = ({
   registreringer,
   treffgjennomføring,
