@@ -20,8 +20,10 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
+    # Define the registry
     registries:
       - navikt-npm
+      - nais-npm
     groups:
       minor-og-patch:
         patterns:
@@ -64,9 +66,14 @@ updates:
         update-types:
           - "major"
 
-# Define the registry
 registries:
   navikt-npm:
     type: npm-registry
     url: https://npm.pkg.github.com
+    scope: "@navikt"
+    token: ${{ secrets.READER_TOKEN }}
+  nais-npm:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    scope: "@nais"
     token: ${{ secrets.READER_TOKEN }}
