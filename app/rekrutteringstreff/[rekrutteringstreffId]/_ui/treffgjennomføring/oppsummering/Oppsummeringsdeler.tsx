@@ -36,7 +36,7 @@ const STATUSFARGE: Record<Hovedstatus, TagProps['data-color']> = {
 };
 
 const UVURDERT_TEKST: Record<Uvurdertstatus, string> = {
-  MØTTE_IKKE_VURDERT: 'Møtte, ikke vurdert',
+  SATT_OPP_IKKE_VURDERT: 'Satt opp til intervju, ikke vurdert',
   ØNSKET_FIKK_IKKE_INTERVJU: 'Ønsket å møte, fikk ikke intervju',
   ØNSKET_IKKE_VURDERT: 'Ønsket å møte, ikke vurdert',
 };

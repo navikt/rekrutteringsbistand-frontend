@@ -129,7 +129,9 @@ test('tabellen per jobbsøker åpner utskrift for én jobbsøker om gangen', asy
 
   // Emilie fikk intervju hos Eksempelbakeriet, men er ikke vurdert.
   const emilie = await åpneJobbsøker(page, 'Emilie Etternavn02');
-  await expect(emilie.dialog.getByText('Møtte, ikke vurdert')).toBeVisible();
+  await expect(
+    emilie.dialog.getByText('Satt opp til intervju, ikke vurdert'),
+  ).toBeVisible();
   await expect(
     emilie.dialog.getByText('Aktuell: 0', { exact: true }),
   ).toBeVisible();
@@ -200,7 +202,9 @@ test('WorkOp-treffet med ferdige intervjuer åpner rett på oppsummeringen, ogs�
   await expect(
     lise.dialog.getByText('Ønsket å møte, fikk ikke intervju'),
   ).toBeVisible();
-  await expect(lise.dialog.getByText('Møtte, ikke vurdert')).toBeVisible();
+  await expect(
+    lise.dialog.getByText('Satt opp til intervju, ikke vurdert'),
+  ).toBeVisible();
   await expect(lise.dialog).not.toContainText('Marius');
   await lukk(page, lise.knapp);
 

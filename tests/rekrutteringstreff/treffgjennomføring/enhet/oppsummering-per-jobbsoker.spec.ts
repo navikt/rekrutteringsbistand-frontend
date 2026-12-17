@@ -254,7 +254,7 @@ test.describe('oppsummering per jobbsøker', () => {
       ]),
     ).toEqual([
       ['ag1', 'ØNSKET_FIKK_IKKE_INTERVJU'],
-      ['ag2', 'MØTTE_IKKE_VURDERT'],
+      ['ag2', 'SATT_OPP_IKKE_VURDERT'],
     ]);
   });
 
@@ -400,7 +400,7 @@ test.describe('oppsummering per arbeidsgiver', () => {
     expect(
       ag1.interesserUtenVurdering.map(({ navn, status }) => [navn, status]),
     ).toEqual([
-      ['Bjørn p4', 'MØTTE_IKKE_VURDERT'],
+      ['Bjørn p4', 'SATT_OPP_IKKE_VURDERT'],
       ['Kari p3', 'ØNSKET_FIKK_IKKE_INTERVJU'],
     ]);
 

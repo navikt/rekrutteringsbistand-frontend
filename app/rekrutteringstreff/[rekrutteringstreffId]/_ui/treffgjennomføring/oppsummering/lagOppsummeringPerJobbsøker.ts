@@ -38,7 +38,7 @@ export interface Arbeidsgiverregistrering {
 
 /** Interesse eller intervju uten vurdering. Telles ikke i summen. */
 export type Uvurdertstatus =
-  'MØTTE_IKKE_VURDERT' | 'ØNSKET_FIKK_IKKE_INTERVJU' | 'ØNSKET_IKKE_VURDERT';
+  'SATT_OPP_IKKE_VURDERT' | 'ØNSKET_FIKK_IKKE_INTERVJU' | 'ØNSKET_IKKE_VURDERT';
 
 export interface UvurdertInteresse {
   arbeidsgiverTreffId: string;
@@ -147,7 +147,7 @@ export const uvurdertstatus = (
   rad: VurderingsradData,
   harIntervjufordeling: boolean,
 ): Uvurdertstatus => {
-  if (rad.sattOppTilIntervju) return 'MØTTE_IKKE_VURDERT';
+  if (rad.sattOppTilIntervju) return 'SATT_OPP_IKKE_VURDERT';
   return harIntervjufordeling
     ? 'ØNSKET_FIKK_IKKE_INTERVJU'
     : 'ØNSKET_IKKE_VURDERT';
