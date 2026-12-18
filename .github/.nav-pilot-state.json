@@ -1,9 +1,9 @@
 {
   "collection": "(à la carte)",
-  "version": "2026.12.10-183808-0a27824",
+  "version": "2026.12.14-110923-4ab6e7a",
   "scope": "repo",
   "source_repo": "navikt/copilot",
-  "source_sha": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192",
+  "source_sha": "4ab6e7a4c4eb6e558f0d8e734e2127a76f021693",
   "installed_at": "2026-09-16T10:53:33Z",
   "files": [
     {

@@ -3,6 +3,7 @@ import type {
   RekrutteringstreffSokTreff,
 } from './useRekrutteringstreffSok';
 import { testbrukere } from '@/app/api/rekrutteringstreff/eierOgKontorMock';
+import { treffOverrides } from '@/app/api/rekrutteringstreff/mswState';
 import {
   PublisertStatus,
   publisertStatusVerdier,
@@ -322,9 +323,45 @@ const navngitteSokTreff: RekrutteringstreffSokTreff[] = [
   }),
 ];
 
-const treff: RekrutteringstreffSokTreff[] = [
-  ...navngitteSokTreff,
-  ...Array.from({ length: 30 }, (_, i) => lagTreff(i)),
+/**
+ * Søke-API-et returnerer ikke `synligISøk`, men backend bruker feltet til å
+ * skjule andres WorkOp. Mocken holder derfor feltet internt og fjerner det
+ * før responsen bygges.
+ */
+export type SokMockTreff = RekrutteringstreffSokTreff & { synligISøk: boolean };
+
+export const ANDRES_SYNLIGE_WORKOP_ID = 'workop-andres-synlig';
+export const ANDRES_SKJULTE_WORKOP_ID = 'workop-andres-skjult';
+export const ANDRES_WORKOP_KONTOR = '1103';
+
+const lagAndresWorkOp = (
+  id: string,
+  tittel: string,
+  synligISøk: boolean,
+): SokMockTreff => ({
+  ...lagNavngittTreff({
+    id,
+    tittel,
+    kategori: RekrutteringstreffKategori.WORKOP,
+    status: RekrutteringstreffStatus.PUBLISERT,
+    publisertStatus: PublisertStatus.ÅPEN_FOR_SØKERE,
+    opprettetAv: testbrukere.hedvig.navIdent,
+    opprettetAvTidspunkt: '2024-01-01T10:00:00+02:00',
+    sistEndret: '2024-01-01T10:00:00+02:00',
+    eierOgKontor: [
+      { ...testbrukere.hedvig, kontorEnhetId: ANDRES_WORKOP_KONTOR },
+    ],
+  }),
+  synligISøk,
+});
+
+const treff: SokMockTreff[] = [
+  ...[
+    ...navngitteSokTreff,
+    ...Array.from({ length: 30 }, (_, i) => lagTreff(i)),
+  ].map((t) => ({ ...t, synligISøk: true })),
+  lagAndresWorkOp(ANDRES_SYNLIGE_WORKOP_ID, 'Andres synlige WorkOp', true),
+  lagAndresWorkOp(ANDRES_SKJULTE_WORKOP_ID, 'Andres skjulte WorkOp', false),
 ];
 
 export const alleSokTreff = treff;
@@ -342,6 +379,29 @@ type ByggSokResponsParams = {
 };
 
 const MOCK_KONTOR = '0315';
+
+const erSynligISøk = (t: SokMockTreff) => {
+  const lagret = treffOverrides.get(t.id)?.synligISøk;
+  return typeof lagret === 'boolean' ? lagret : t.synligISøk;
+};
+
+// Speiler backend: andres WorkOp vises bare når de er synlige i søk.
+function filtrerPåSynligISøk(
+  treffliste: SokMockTreff[],
+): RekrutteringstreffSokTreff[] {
+  return treffliste
+    .filter(
+      (t) =>
+        t.kategori !== RekrutteringstreffKategori.WORKOP ||
+        erEierAvTreff(t.eierOgKontor, MOCK_NAV_IDENT) ||
+        erSynligISøk(t),
+    )
+    .map((t) => {
+      const utenSynlighet: Partial<SokMockTreff> = { ...t };
+      delete utenSynlighet.synligISøk;
+      return utenSynlighet as RekrutteringstreffSokTreff;
+    });
+}
 
 function filtrerPaVisning(
   treffliste: RekrutteringstreffSokTreff[],
@@ -496,7 +556,7 @@ export function byggSokRespons(
     sortering,
   } = params;
   const treffEtterVisning = filtrerPåFritekst(
-    filtrerPaVisning(treff, visning),
+    filtrerPaVisning(filtrerPåSynligISøk(treff), visning),
     fritekst,
   );
 

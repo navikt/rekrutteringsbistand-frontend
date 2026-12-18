@@ -229,6 +229,8 @@ const fraSokTreff = (id: string): RekrutteringstreffDTO | null => {
     postnummer: sokTreff.postnummer,
     poststed: sokTreff.poststed,
     status,
+    kategori: sokTreff.kategori,
+    synligISøk: sokTreff.synligISøk,
     opprettetAvTidspunkt: sokTreff.opprettetAvTidspunkt,
     sistEndret: sokTreff.sistEndret,
     eierOgKontor: sokTreff.eierOgKontor,
@@ -324,6 +326,7 @@ export const rekrutteringstreffMock = (id: string): RekrutteringstreffDTO => {
       id: 'workop-utkast',
       tittel: 'WorkOp uten navn',
       kategori: RekrutteringstreffKategori.WORKOP,
+      synligISøk: false,
     };
   }
 

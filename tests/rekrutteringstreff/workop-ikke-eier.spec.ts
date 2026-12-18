@@ -63,6 +63,7 @@ async function mockTreff(
     eierOgKontor: [...opprinneligEierOgKontor],
     sistEndret: '2026-01-01T10:00:00+01:00',
     sistEndretAv: opprinneligeEiere[0],
+    synligISøk: false,
   };
   const bakgrunnskall: string[] = [];
   const formidlingskall: string[] = [];

@@ -7,6 +7,7 @@ import InnleggForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger
 import SynligISøkForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/SynligISøkForm';
 import TittelForm from '@/app/rekrutteringstreff/[rekrutteringstreffId]/rediger/_ui/forms/TittelForm';
 import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
+import { cn } from '@/lib/utils';
 import { Box, Heading } from '@navikt/ds-react';
 import { FC } from 'react';
 
@@ -51,7 +52,7 @@ const RekrutteringstreffRedigering: FC<RekrutteringstreffRedigeringProps> = ({
           {rekrutteringstreff?.kategori ===
             RekrutteringstreffKategori.WORKOP && (
             <RekrutteringstreffRedigeringBox>
-              <SynligISøkForm></SynligISøkForm>
+              <SynligISøkForm />
             </RekrutteringstreffRedigeringBox>
           )}
         </>
@@ -77,7 +78,7 @@ const RekrutteringstreffRedigeringBox: FC<
       borderRadius='12'
       borderWidth='1'
       padding='space-24'
-      className={`space-y-4 ${className}`}
+      className={cn('space-y-4', className)}
     >
       {children}
     </Box>

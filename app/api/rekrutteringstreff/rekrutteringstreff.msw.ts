@@ -2,8 +2,20 @@ import { RekrutteringstreffAPI } from '@/app/api/api-routes';
 import { rekrutteringstreffMock } from '@/app/api/rekrutteringstreff/[...slug]/rekrutteringstreffMock';
 import { EierOgKontorSchema } from '@/app/api/rekrutteringstreff/eierOgKontor';
 import { treffOverrides } from '@/app/api/rekrutteringstreff/mswState';
+import { RekrutteringstreffKategori } from '@/app/rekrutteringstreff/_types/constants';
 import { deleteMock, getMock, postMock, putMock } from '@/mocks/mockUtils';
 import { HttpResponse } from 'msw';
+
+// Speiler backend: vanlige treff er alltid synlige i søk. For WorkOp beholdes
+// lagret verdi når forespørselen mangler feltet.
+export const lagretSynligISøk = (
+  kategori: unknown,
+  ønsket: unknown,
+  gjeldende: boolean,
+) => {
+  if (kategori !== RekrutteringstreffKategori.WORKOP) return true;
+  return typeof ønsket === 'boolean' ? ønsket : gjeldende;
+};
 
 // --- Treff CRUD ---
 
@@ -17,7 +29,14 @@ export const opprettRekrutteringstreffMSWHandler = postMock(
     const id = '1231-1234-1234-1234';
     const base = rekrutteringstreffMock(id);
     const prev = treffOverrides.get(id) ?? {};
-    const merged = { ...base, ...prev, ...body, id };
+    const kategori = body.kategori ?? base.kategori;
+    const merged = {
+      ...base,
+      ...prev,
+      ...body,
+      id,
+      synligISøk: lagretSynligISøk(kategori, body.synligISøk, false),
+    };
     treffOverrides.set(id, merged);
     return HttpResponse.json({
       id,
@@ -51,7 +70,16 @@ export const oppdaterRekrutteringstreffMSWHandler = putMock(
     const body = (await request.json()) as Record<string, unknown>;
     const base = rekrutteringstreffMock(id);
     const prev = treffOverrides.get(id) ?? {};
-    const merged = { ...base, ...prev, ...body };
+    const gjeldende = { ...base, ...prev };
+    const merged = {
+      ...gjeldende,
+      ...body,
+      synligISøk: lagretSynligISøk(
+        gjeldende.kategori,
+        body.synligISøk,
+        gjeldende.synligISøk,
+      ),
+    };
     treffOverrides.set(id, merged);
     return HttpResponse.json(merged);
   },
