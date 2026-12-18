@@ -3,7 +3,7 @@
 import { oppdaterRekrutteringstreff } from '@/app/api/rekrutteringstreff/[...slug]/mutations';
 import { RekrutteringstreffUtenHendelserDTO } from '@/app/api/rekrutteringstreff/[...slug]/useRekrutteringstreff';
 import SynligISøkInfo from '@/app/rekrutteringstreff/_ui/SynligISøkInfo';
-import { Alert, HelpText, HStack, Switch } from '@navikt/ds-react';
+import { Alert, HelpText, HStack, Switch, Tooltip } from '@navikt/ds-react';
 import { FC, useState } from 'react';
 
 interface Props {
@@ -60,20 +60,26 @@ const RekrutteringstreffSynligISøkSwitch: FC<Props> = ({
     }
   };
 
+  const tooltipTekst = rekrutteringstreff.synligISøk
+    ? 'Klikk for å skjule WorkOp fra søk'
+    : 'Klikk for å vise WorkOp i søk';
+
   return (
     <>
       <HStack gap='space-6' align='center'>
         <HelpText title='Info om synlighet i søk' placement={'bottom'}>
           <SynligISøkInfo />
         </HelpText>
-        <Switch
-          checked={rekrutteringstreff.synligISøk}
-          loading={lagrer}
-          position='right'
-          onChange={(e) => endre(e.target.checked)}
-        >
-          Vis i søk
-        </Switch>
+        <Tooltip content={tooltipTekst} offset={2}>
+          <Switch
+            checked={rekrutteringstreff.synligISøk}
+            loading={lagrer}
+            position='right'
+            onChange={(e) => endre(e.target.checked)}
+          >
+            Vis i søk
+          </Switch>
+        </Tooltip>
       </HStack>
       {feil && (
         <Alert variant='error' size='small'>

@@ -18,7 +18,9 @@ const SynligISøkForm = () => {
         render={({ field }) => (
           <Switch
             checked={field.value ?? false}
+            position={'right'}
             onChange={(e) => field.onChange(e.target.checked)}
+            className={'w-fit'}
           >
             Vis i søk
           </Switch>
