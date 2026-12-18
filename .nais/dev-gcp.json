@@ -15,5 +15,11 @@
   "statistikkApiUrl": "https://rekrutteringsbistand-statistikk-api.intern.dev.nav.no/rekrutteringsbistand-statistikk-api",
   "umamiId": "65e956ff-6712-47eb-8f78-a0002031496f",
   "umamiSrc": "https://cdn.nav.no/team-researchops/sporing/sporing-dev.js",
-  "skalBrukeDelingAvCv": "true"
+  "skalBrukeDelingAvCv": "true",
+  "replicasMin": 1,
+  "replicasMax": 2,
+  "cpuThresholdPercentage": 50,
+  "cpuRequest": "50m",
+  "memoryRequest": "320Mi",
+  "memoryLimit": "768Mi"
 }
