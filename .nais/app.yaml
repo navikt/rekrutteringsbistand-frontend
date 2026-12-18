@@ -8,8 +8,11 @@ metadata:
   namespace: toi
 spec:
   replicas:
-    max: 4
-    min: 2
+    max: {{ replicasMax }}
+    min: {{ replicasMin }}
+    scalingStrategy:
+      cpu:
+        thresholdPercentage: {{ cpuThresholdPercentage }}
   image: {{ image }}
   ingresses:
      - {{ NEXT_PUBLIC_BASE_URL }}
@@ -73,10 +76,10 @@ spec:
         - host: {{ foresporselOmDelingAvCvApiHost }}
   resources:
     limits:
-      memory: 768Mi
+      memory: {{ memoryLimit }}
     requests:
-      cpu: 200m
-      memory: 512Mi
+      cpu: {{ cpuRequest }}
+      memory: {{ memoryRequest }}
   env:
     - name: NEXT_PUBLIC_BASE_URL
       value: {{ NEXT_PUBLIC_BASE_URL }}
