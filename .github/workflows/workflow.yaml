@@ -16,7 +16,7 @@ jobs:
       dev2-vars-path: '.nais/dev2-gcp.json'
       prod-vars-path: '.nais/prod-gcp.json'
       deploy-dev-branch: 'juster-ressurser-per-miljo'
-      deploy-dev2-branch: 'juster-ressurser-per-miljo'
+      deploy-dev2-branch: 'synlig-i-sok'
     secrets: inherit
     permissions:
       actions: write
