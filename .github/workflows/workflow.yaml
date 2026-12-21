@@ -16,7 +16,7 @@ jobs:
       dev2-vars-path: '.nais/dev2-gcp.json'
       prod-vars-path: '.nais/prod-gcp.json'
       deploy-dev-branch: 'oppsummering-per-jobbsoker'
-      deploy-dev2-branch: '6b-opprydning-problemdetails'
+      deploy-dev2-branch: 'juster-ressurser-per-miljo'
     secrets: inherit
     permissions:
       actions: write
