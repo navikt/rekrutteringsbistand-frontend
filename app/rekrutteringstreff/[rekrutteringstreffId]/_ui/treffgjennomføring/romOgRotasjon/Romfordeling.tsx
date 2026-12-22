@@ -1,6 +1,7 @@
 'use client';
 
 import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { lagRomvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import Romkort, {
   type Romhandlinger,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Romkort';
@@ -25,6 +26,7 @@ const Romfordeling: FC<Props> = ({
   romhandlinger,
   utskrift = false,
 }) => {
+  const romvisning = lagRomvisning(rom);
   const romkort = rom.map((romdata) => (
     <Romkort
       key={romdata.romnummer}
@@ -32,6 +34,7 @@ const Romfordeling: FC<Props> = ({
       andreRomnumre={rom
         .map(({ romnummer }) => romnummer)
         .filter((romnummer) => romnummer !== romdata.romnummer)}
+      romvisning={romvisning}
       navnPåJobbsøker={navnPåJobbsøker}
       startarbeidsgiver={navnPåStartarbeidsgiver(romdata.romnummer)}
       idPrefiks={idPrefiks}

@@ -136,6 +136,7 @@ const leggTilIMøteplan = (
       (_, indeks) =>
         eksisterendeRom.find((rom) => rom.romnummer === indeks + 1) ?? {
           romnummer: indeks + 1,
+          navn: null,
           jobbsøkere: [],
         },
     ),

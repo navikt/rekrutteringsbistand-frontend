@@ -1,6 +1,6 @@
 'use client';
 
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import type { Romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { FRYST_KOLONNE_KLASSE } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/uuKlasser';
 import type { Rotasjonsrunde } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/rotasjonsplan';
 import { Heading, Table } from '@navikt/ds-react';
@@ -21,12 +21,14 @@ interface Props {
   rotasjonsplan: Rotasjonsrunde[];
   /** Vis «Venter»-kolonnen, dvs. når det er flere arbeidsgivere enn rom. */
   harVenteplasser: boolean;
+  romvisning: Romvisning;
   navnForArbeidsgiver: (arbeidsgiverTreffId: string | null) => string;
 }
 
 const Rotasjonsmatrise: FC<Props> = ({
   rotasjonsplan,
   harVenteplasser,
+  romvisning,
   navnForArbeidsgiver,
 }) => {
   const romIRotasjonen = rotasjonsplan[0]?.rom ?? [];
@@ -57,7 +59,9 @@ const Rotasjonsmatrise: FC<Props> = ({
               </Table.HeaderCell>
               {romIRotasjonen.map((rom) => (
                 <Table.HeaderCell scope='col' key={rom.romnummer}>
-                  {romvisning(rom.romnummer)}
+                  <span className={NAVN_KLASSE}>
+                    {romvisning(rom.romnummer)}
+                  </span>
                 </Table.HeaderCell>
               ))}
               {harVenteplasser && (

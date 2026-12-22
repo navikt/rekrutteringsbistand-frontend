@@ -4,7 +4,6 @@ import {
   type Treffgjennomføringsregistreringer,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
 import { beskrivRegistreringer } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/beskrivRegistreringer';
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { AvkortetTekst } from '@/components/AvkortetTekst';
 import {
   BodyShort,
@@ -20,8 +19,8 @@ interface Props {
   jobbsøker: JobbsøkerDTO;
   navn: string;
   erMøtt: boolean;
-  /** Rommet jobbsøkeren er fordelt til. Mangler før rommet er kjent, og på treff uten rom. */
-  romnummer?: number;
+  /** Rommet jobbsøkeren er fordelt til, slik det vises. Mangler før rommet er kjent, og på treff uten rom. */
+  rom?: string;
   registreringer: Treffgjennomføringsregistreringer;
   venter: boolean;
   feil: string | null;
@@ -32,7 +31,7 @@ export default function Oppmøterad({
   jobbsøker,
   navn,
   erMøtt,
-  romnummer,
+  rom,
   registreringer,
   venter,
   feil,
@@ -41,7 +40,7 @@ export default function Oppmøterad({
   const feilId = useId();
   const romId = useId();
   // Mens oppmøtet lagres, kan rommet endre seg. Taggen vises først når svaret er kommet.
-  const visRom = erMøtt && romnummer !== undefined && !venter;
+  const visRom = erMøtt && rom !== undefined && !venter;
   const beskrivelser = [visRom && romId, feil && feilId].filter(Boolean);
   const erLåst = erMøtt && harRegistreringer(registreringer);
   const forklaring = erLåst
@@ -94,8 +93,13 @@ export default function Oppmøterad({
         <Box paddingInline='space-0 space-8' className='shrink-0'>
           <HStack align='center' gap='space-8' wrap={false}>
             {visRom && (
-              <Tag id={romId} size='small' variant='moderate'>
-                {romvisning(romnummer)}
+              <Tag
+                id={romId}
+                size='small'
+                variant='moderate'
+                className='max-w-24 wrap-anywhere sm:max-w-48'
+              >
+                {rom}
               </Tag>
             )}
             {forklaring ? (

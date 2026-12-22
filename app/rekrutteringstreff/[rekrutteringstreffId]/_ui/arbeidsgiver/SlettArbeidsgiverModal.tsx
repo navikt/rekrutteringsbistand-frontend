@@ -17,9 +17,9 @@ export interface SlettArbeidsgiverModalProps {
   navn?: string;
   /** Vises som advarsel i bekreftelsen, for eksempel når jobbsøkere får nytt rom. */
   advarsel?: string;
-  /** Rommet arbeidsgiveren starter i. Brukes i feilteksten når jobbsøkere sitter der. */
-  startromnummer?: number;
-  /** Rommene hentes ennå. Slettingen venter til vi vet om noen får nytt romnummer. */
+  /** Rommet arbeidsgiveren starter i, slik det vises. Brukes i feilteksten når jobbsøkere sitter der. */
+  startrom?: string;
+  /** Rommene hentes ennå. Slettingen venter til vi vet om noen får nytt romnummer eller romnavn. */
   henterRom?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -40,7 +40,7 @@ export interface SlettArbeidsgiverModalProps {
 const SlettArbeidsgiverModal = ({
   navn,
   advarsel,
-  startromnummer,
+  startrom,
   henterRom,
   loading,
   disabled,
@@ -77,9 +77,9 @@ const SlettArbeidsgiverModal = ({
       await Promise.resolve(onConfirm());
       closeModal();
     } catch (error) {
-      setFeil(lagSlettArbeidsgiverFeilmelding(error, startromnummer));
+      setFeil(lagSlettArbeidsgiverFeilmelding(error, startrom));
     }
-  }, [onConfirm, closeModal, startromnummer]);
+  }, [onConfirm, closeModal, startrom]);
 
   const handleCancel = useCallback(() => {
     if (loading) {
@@ -195,7 +195,7 @@ const SlettArbeidsgiverModal = ({
           <div role='status'>
             {henterRom ? (
               <BodyShort size='small' className='mt-4'>
-                Sjekker om noen jobbsøkere får nytt romnummer.
+                Sjekker om noen jobbsøkere får nytt romnummer eller romnavn.
               </BodyShort>
             ) : (
               advarsel && (

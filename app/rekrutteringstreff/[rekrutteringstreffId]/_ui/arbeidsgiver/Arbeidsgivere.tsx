@@ -29,7 +29,7 @@ const Arbeidsgivere = () => {
     useRekrutteringstreffArbeidsgivere(rekrutteringstreffId);
   const oppdaterArbeidsgivere = useOppdaterArbeidsgivere(rekrutteringstreffId);
   const erEier = useErTreffEier();
-  const { advarselVedSletting, startromnummer, henterRom, hentRomPåNytt } =
+  const { advarselVedSletting, startrom, henterRom, hentRomPåNytt } =
     useRomendringVedSletting({
       rekrutteringstreffId,
       erWorkOp,
@@ -105,9 +105,7 @@ const Arbeidsgivere = () => {
                       advarsel={advarselVedSletting(
                         arbeidsgiver.arbeidsgiverTreffId,
                       )}
-                      startromnummer={startromnummer(
-                        arbeidsgiver.arbeidsgiverTreffId,
-                      )}
+                      startrom={startrom(arbeidsgiver.arbeidsgiverTreffId)}
                       henterRom={henterRom}
                       onOpen={hentRomPåNytt}
                       loading={sletterArbeidsgiver}

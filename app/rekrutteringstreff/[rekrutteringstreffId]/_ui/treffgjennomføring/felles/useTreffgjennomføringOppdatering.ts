@@ -58,6 +58,8 @@ export const useTreffgjennomføringOppdatering = (
       brukLagretSvar,
       hentBekreftetTilstand,
       tilstandErUbekreftet,
+      henterPåNytt,
+      prøvHentingPåNytt,
     },
     tilstandErUbekreftet,
     henterPåNytt,

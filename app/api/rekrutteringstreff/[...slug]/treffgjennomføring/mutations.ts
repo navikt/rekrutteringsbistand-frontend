@@ -1,3 +1,4 @@
+import type { RomnavnDTO } from './romnavn';
 import {
   fordelIntervjuerEndepunkt,
   fordelRomEndepunkt,
@@ -6,6 +7,7 @@ import {
   intervjufordelingEndepunkt,
   møteoppsettEndepunkt,
   oppmøteEndepunkt,
+  romnavnEndepunkt,
   stegEndepunkt,
   vurderingerEndepunkt,
 } from './treffgjennomføringEndepunkter';
@@ -63,6 +65,11 @@ export const oppdaterRomplassering = (
 
 export const fordelRom = (rekrutteringstreffId: string) =>
   sendEndring('POST', fordelRomEndepunkt(rekrutteringstreffId));
+
+export const lagreRomnavn = (
+  rekrutteringstreffId: string,
+  romnavn: RomnavnDTO,
+) => sendEndring('PUT', romnavnEndepunkt(rekrutteringstreffId), romnavn);
 
 export const oppdaterInteresse = (
   rekrutteringstreffId: string,

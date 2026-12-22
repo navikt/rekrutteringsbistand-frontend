@@ -138,7 +138,7 @@ for (const medBehov of [false, true]) {
     const etter = await hent();
     expect(etter.rom.slice(0, 5)).toEqual(før.rom);
     expect(etter.antallRom).toBe(6);
-    expect(etter.rom[5]).toEqual({ romnummer: 6, jobbsøkere: [] });
+    expect(etter.rom[5]).toEqual({ romnummer: 6, navn: null, jobbsøkere: [] });
     expect(etter.arbeidsgiverRekkefølge[5]).toEqual({
       arbeidsgiverTreffId: nyId,
       førsteRomnummer: 6,
@@ -338,10 +338,10 @@ test('sletting før møteoppsettet fjerner startrommet og fordeler personene på
     oppmøte: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
     rom: [
       { romnummer: 1, jobbsøkere: ['a', 'b'] },
-      { romnummer: 2, jobbsøkere: ['c', 'd'] },
-      { romnummer: 3, jobbsøkere: ['e'] },
-      { romnummer: 4, jobbsøkere: ['f', 'g'] },
-      { romnummer: 5, jobbsøkere: ['h'] },
+      { romnummer: 2, navn: 'Fjorden', jobbsøkere: ['c', 'd'] },
+      { romnummer: 3, navn: 'Fjellet', jobbsøkere: ['e'] },
+      { romnummer: 4, navn: null, jobbsøkere: ['f', 'g'] },
+      { romnummer: 5, navn: 'Skogen', jobbsøkere: ['h'] },
     ],
     arbeidsgiverRekkefølge: rotasjon,
   });
@@ -360,12 +360,12 @@ test('sletting før møteoppsettet fjerner startrommet og fordeler personene på
   expect(etter.antallRom).toBe(4);
   expect(etter.gjeldendeSteg).toBe('OPPMØTE');
   // c går til rom 2 (tidligere 3) og d til rom 4 (tidligere 5): begge hadde én
-  // person, og laveste romnummer vinner ved likt.
+  // person, og laveste romnummer vinner ved likt. Navnene følger rommene.
   expect(etter.rom).toEqual([
     { romnummer: 1, jobbsøkere: ['a', 'b'] },
-    { romnummer: 2, jobbsøkere: ['e', 'c'] },
-    { romnummer: 3, jobbsøkere: ['f', 'g'] },
-    { romnummer: 4, jobbsøkere: ['h', 'd'] },
+    { romnummer: 2, navn: 'Fjellet', jobbsøkere: ['e', 'c'] },
+    { romnummer: 3, navn: null, jobbsøkere: ['f', 'g'] },
+    { romnummer: 4, navn: 'Skogen', jobbsøkere: ['h', 'd'] },
   ]);
   expect(etter.arbeidsgiverRekkefølge).toEqual(
     lagArbeidsgiverRotasjon(
@@ -536,6 +536,28 @@ test('advarer bare når noen jobbsøker får nytt romnummer før møteoppsettet'
   expect(
     fårJobbsøkereNyttRomVedSletting(medPersonOver, arbeidsgiverIder[1]),
   ).toBe(true);
+  // Rommet har eget navn, så intervjukortet stemmer selv om nummeret endres.
+  expect(
+    fårJobbsøkereNyttRomVedSletting(
+      {
+        ...medPersonOver,
+        rom: medPersonOver.rom.map((rom) =>
+          rom.romnummer === 3 ? { ...rom, navn: 'Fjorden' } : rom,
+        ),
+      },
+      arbeidsgiverIder[1],
+    ),
+  ).toBe(false);
+  // Personen blir i Rom 1, men navnet på det gamle rommet forsvinner.
+  expect(
+    fårJobbsøkereNyttRomVedSletting(
+      {
+        ...data,
+        rom: [{ ...data.rom[0], navn: 'Fjorden' }, ...data.rom.slice(1)],
+      },
+      arbeidsgiverIder[0],
+    ),
+  ).toBe(true);
   // To personer i Rom 1: den første blir i nye Rom 1, den andre går til Rom 2.
   const toIStartrommet = {
     ...data,
@@ -602,7 +624,7 @@ test('slettefeilen nevner bare registreringstypene som finnes', () => {
   expect(
     lagSlettArbeidsgiverFeilmelding(
       sperre({ personerIRom: 3, intervjufordelinger: 1 }),
-      2,
+      'Rom 2',
     ),
   ).toBe(
     '3 jobbsøkere sitter i Rom 2, der arbeidsgiveren starter. Arbeidsgiveren har 1 registrert intervjufordeling. Flytt jobbsøkerne til andre rom under Rom og rotasjon, og fjern registreringen før du sletter arbeidsgiveren.',
@@ -617,7 +639,7 @@ test('slettefeilen bruker den generelle teksten når detaljene mangler eller er 
         title: 'ArbeidsgiverKanIkkeSlettesException',
         hint: 'Fjern registrerte interesser først.',
       }),
-      1,
+      'Rom 1',
     ),
   ).toBe(generellSlettesperretekst);
   expect(lagSlettArbeidsgiverFeilmelding(sperre({ interesser: -1 }))).toBe(
@@ -701,7 +723,11 @@ test('slettet arbeidsgiver kan legges til igjen for interesse og intervju uten �
   const nyId = await opprett(true);
   const etterTillegg = await hent();
   expect(etterTillegg.rom.slice(0, 5)).toEqual(etterSletting.rom);
-  expect(etterTillegg.rom[5]).toEqual({ romnummer: 6, jobbsøkere: [] });
+  expect(etterTillegg.rom[5]).toEqual({
+    romnummer: 6,
+    navn: null,
+    jobbsøkere: [],
+  });
   expect(etterTillegg.oppmøte).toEqual(etterSletting.oppmøte);
   expect(
     (
@@ -732,8 +758,8 @@ test('flere tillegg og sletting uten mellomliggende lesing gir unike sammenhenge
   const etter = await hent();
   expect(etter.rom.slice(0, 5)).toEqual(før.rom);
   expect(etter.rom.slice(5)).toEqual([
-    { romnummer: 6, jobbsøkere: [] },
-    { romnummer: 7, jobbsøkere: [] },
+    { romnummer: 6, navn: null, jobbsøkere: [] },
+    { romnummer: 7, navn: null, jobbsøkere: [] },
   ]);
   expect(etter.arbeidsgiverRekkefølge.slice(5)).toEqual([
     { arbeidsgiverTreffId: andre, førsteRomnummer: 6 },
@@ -904,4 +930,49 @@ test('vanlig treff får ingen intervjufordeling når interesse registreres etter
   const etter = TreffgjennomføringSchema.parse(await svar.json());
   expect(etter.interesser).toHaveLength(1);
   expect(etter.intervjufordelinger).toEqual([]);
+});
+
+const lagreRomnavn = (navn: (string | null)[]) =>
+  kall('/treffgjennomforing/romnavn', 'PUT', {
+    romnavn: navn.map((navn, indeks) => ({ romnummer: indeks + 1, navn })),
+  });
+
+test('romnavnene erstattes samlet og overlever flytting, ny fordeling og ny arbeidsgiver', async () => {
+  await startMøteplan();
+  const navn = async () => (await hent()).rom.map((rom) => rom.navn);
+
+  expect(
+    (await lagreRomnavn([' Fjorden ', 'Fjellet', ' ', 'rom 4', null])).status,
+  ).toBe(200);
+  expect(await navn()).toEqual(['Fjorden', 'Fjellet', null, null, null]);
+
+  // To rom kan bytte navn i samme lagring.
+  expect(
+    (await lagreRomnavn(['Fjellet', 'Fjorden', null, null, null])).status,
+  ).toBe(200);
+  await kall(`/treffgjennomforing/romfordeling/${personTreffId}`, 'PUT', {
+    romnummer: 5,
+  });
+  await kall('/treffgjennomforing/romfordeling/fordel', 'POST');
+  await startMøteplan();
+  await opprett(false);
+  expect(await navn()).toEqual(['Fjellet', 'Fjorden', null, null, null, null]);
+});
+
+test('romnavn avvises når rom mangler eller navnene er ugyldige', async () => {
+  // Ingen har møtt, så rommene finnes ikke.
+  lagre({ oppmøte: [], rom: [], antallRom: 0 });
+  expect((await lagreRomnavn(['Fjorden'])).status).toBe(400);
+
+  treffgjennomføringStore.clear();
+  const før = await startMøteplan();
+  for (const ugyldig of [
+    ['Fjorden', null, null, null],
+    ['Fjorden', null, null, null, null, null],
+    ['Fjorden', 'FJORDEN', null, null, null],
+    ['Rom 2', null, null, null, null],
+  ]) {
+    expect((await lagreRomnavn(ugyldig)).status).toBe(400);
+  }
+  expect((await hent()).rom).toEqual(før.rom);
 });

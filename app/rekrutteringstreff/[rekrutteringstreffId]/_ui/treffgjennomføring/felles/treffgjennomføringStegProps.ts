@@ -5,6 +5,8 @@ export interface TreffgjennomføringOppdatering {
   tilstandErUbekreftet: boolean;
   brukLagretSvar: (treffgjennomføring: TreffgjennomføringDTO) => Promise<void>;
   hentBekreftetTilstand: () => Promise<void>;
+  henterPåNytt: boolean;
+  prøvHentingPåNytt: () => void;
 }
 
 export interface StegBasisProps {

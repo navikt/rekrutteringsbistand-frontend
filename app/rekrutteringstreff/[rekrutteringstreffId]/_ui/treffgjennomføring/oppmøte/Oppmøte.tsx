@@ -3,7 +3,10 @@ import { useJobbsøkereForOppmøte } from '@/app/api/rekrutteringstreff/[...slug
 import DatagrunnlagFeil from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/DatagrunnlagFeil';
 import Feilvarsel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Feilvarsel';
 import { lagNavnvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
-import { lagStartromoppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import {
+  lagRomvisning,
+  lagStartromoppslag,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import type {
   StegBasisProps,
   StegLagringProps,
@@ -104,6 +107,7 @@ const Oppmøte: FC<Props> = ({
         </SWRLaster>
         <DeltakendeArbeidsgivere
           arbeidsgivere={arbeidsgivere}
+          romvisning={lagRomvisning(treffgjennomføringForVisning.rom)}
           startrom={
             erWorkOp
               ? lagStartromoppslag(

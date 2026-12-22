@@ -91,7 +91,11 @@ test('ny arbeidsgiver med behov gir tomt rom i en allerede lastet møteplan', as
     await (await gjennomføring).json(),
   );
   expect(oppdatert.antallRom).toBe(6);
-  expect(oppdatert.rom[5]).toEqual({ romnummer: 6, jobbsøkere: [] });
+  expect(oppdatert.rom[5]).toEqual({
+    romnummer: 6,
+    navn: null,
+    jobbsøkere: [],
+  });
   await expect(dialog).toBeHidden();
   await expect(
     page.getByRole('heading', { name: 'TEST PLUTSELIG KATT' }),
@@ -281,7 +285,7 @@ test('slettedialogen venter på rommene før sletting kan bekreftes', async ({
   const status = dialog.getByRole('status');
   try {
     await expect(status).toHaveText(
-      'Sjekker om noen jobbsøkere får nytt romnummer.',
+      'Sjekker om noen jobbsøkere får nytt romnummer eller romnavn.',
     );
     // Merker elementet for å sjekke at statusregionen står fast når svaret kommer.
     await status.evaluate((element) => {
@@ -414,7 +418,7 @@ test('slettedialogen henter rommene på nytt og advarer etter den nye fordelinge
   try {
     await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
     await expect(status).toHaveText(
-      'Sjekker om noen jobbsøkere får nytt romnummer.',
+      'Sjekker om noen jobbsøkere får nytt romnummer eller romnavn.',
     );
     await expect(
       dialog.getByRole('button', { name: 'Venter…' }),
@@ -445,7 +449,7 @@ test('en ny henting etter feil vises som henting, ikke som feil', async ({
   try {
     await expect.poll(ruter.antallEtter).toBeGreaterThanOrEqual(1);
     await expect(status).toHaveText(
-      'Sjekker om noen jobbsøkere får nytt romnummer.',
+      'Sjekker om noen jobbsøkere får nytt romnummer eller romnavn.',
     );
     await expect(dialog).not.toContainText(ukjentRomendringVedSlettingTekst);
     await expect(

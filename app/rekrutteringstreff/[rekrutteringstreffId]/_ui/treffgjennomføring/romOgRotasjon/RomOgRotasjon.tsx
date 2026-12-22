@@ -1,10 +1,15 @@
 'use client';
 import type { JobbsøkerDTO } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/useJobbsøkere';
+import {
+  romMedLiktNavn,
+  romnavn,
+} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/romnavn';
 import BekreftFordelPåNyttDialog from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/BekreftFordelPåNyttDialog';
 import Feilvarsel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Feilvarsel';
 import StegHeader from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/StegHeader';
 import { lagArbeidsgiveroppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/arbeidsgivere';
 import { lagJobbsøkeroppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
+import { lagRomvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import type {
   StegBasisProps,
   StegLagringProps,
@@ -17,9 +22,18 @@ import Arbeidsgiverrotasjon from '@/app/rekrutteringstreff/[rekrutteringstreffId
 import Møteoppsettpanel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Møteoppsettpanel';
 import Romfordeling from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Romfordeling';
 import type { Romhandlinger } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Romkort';
+import RomnavnDialog from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/RomnavnDialog';
 import { useRomDragOgSlipp } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomDragOgSlipp';
 import { useRomfordelingLagring } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomfordelingLagring';
-import { BodyLong, BodyShort, Button, HStack, VStack } from '@navikt/ds-react';
+import { PencilIcon } from '@navikt/aksel-icons';
+import {
+  BodyLong,
+  BodyShort,
+  Button,
+  HStack,
+  LocalAlert,
+  VStack,
+} from '@navikt/ds-react';
 import type { FC } from 'react';
 import { useMemo, useState } from 'react';
 
@@ -40,6 +54,7 @@ const RomOgRotasjon: FC<Props> = ({
   onNeste,
 }) => {
   const [visFordelPåNytt, setVisFordelPåNytt] = useState(false);
+  const [visRomnavn, setVisRomnavn] = useState(false);
   const [lagrerMøteoppsett, setLagrerMøteoppsett] = useState(false);
   const { navnPåJobbsøker } = useMemo(
     () => lagJobbsøkeroppslag(jobbsøkere, treffgjennomføring),
@@ -56,12 +71,15 @@ const RomOgRotasjon: FC<Props> = ({
     statusmelding,
     flyttOgLagre,
     fordelPåNytt,
+    endreRomnavn,
     nullstillFeil,
   } = useRomfordelingLagring({
     rekrutteringstreffId,
     navnPåJobbsøker,
+    romvisning: lagRomvisning(treffgjennomføring.rom),
     oppdatering,
   });
+  const romSomVisesLikt = romMedLiktNavn(treffgjennomføring.rom);
   const navnPåStartarbeidsgiver = (romnummer: number) => {
     const rotasjon = treffgjennomføring.arbeidsgiverRekkefølge.find(
       ({ førsteRomnummer }) => førsteRomnummer === romnummer,
@@ -130,7 +148,40 @@ const RomOgRotasjon: FC<Props> = ({
             tilstandErUbekreftet={oppdatering.tilstandErUbekreftet}
           />
 
-          {feil && <Feilvarsel>{feil}</Feilvarsel>}
+          {/* Feil fra romnavnene vises i dialogen så lenge den er åpen. */}
+          {feil && !visRomnavn && <Feilvarsel>{feil}</Feilvarsel>}
+
+          {romSomVisesLikt.length > 0 && (
+            <LocalAlert as='div' status='warning'>
+              <LocalAlert.Header>
+                <LocalAlert.Title as='h4'>
+                  Flere rom vises med samme navn
+                </LocalAlert.Title>
+              </LocalAlert.Header>
+              <LocalAlert.Content>
+                Det gjelder{' '}
+                {[
+                  ...new Set(romSomVisesLikt.map((rom) => `«${romnavn(rom)}»`)),
+                ].join(' og ')}
+                . Velg «Endre romnavn» og gi rommene ulike navn.
+              </LocalAlert.Content>
+            </LocalAlert>
+          )}
+
+          <Button
+            type='button'
+            variant='secondary'
+            size='small'
+            icon={<PencilIcon aria-hidden />}
+            className='self-start'
+            disabled={lagrer}
+            onClick={() => {
+              nullstillFeil();
+              setVisRomnavn(true);
+            }}
+          >
+            Endre romnavn
+          </Button>
 
           <Romfordeling
             rom={treffgjennomføring.rom}
@@ -164,6 +215,20 @@ const RomOgRotasjon: FC<Props> = ({
         deaktivert={lagrer}
       />
 
+      <RomnavnDialog
+        åpen={visRomnavn}
+        rom={treffgjennomføring.rom}
+        navnPåStartarbeidsgiver={navnPåStartarbeidsgiver}
+        lagrer={lagrerRom}
+        feil={feil}
+        oppdatering={oppdatering}
+        onLagre={endreRomnavn}
+        onLukk={() => {
+          nullstillFeil();
+          setVisRomnavn(false);
+        }}
+      />
+
       <BekreftFordelPåNyttDialog
         åpen={visFordelPåNytt}
         tittel='Fordele alle på nytt?'
@@ -184,8 +249,8 @@ const RomOgRotasjon: FC<Props> = ({
             nytt i registrert rekkefølge, så flere kan få et annet rom.
           </BodyLong>
           <BodyLong>
-            Har du allerede skrevet romnummer på intervjukortene, kan de bli
-            feil. Sjekk kortene etterpå.
+            Har du allerede skrevet rommene på intervjukortene, kan de bli feil.
+            Sjekk kortene etterpå.
           </BodyLong>
           <BodyShort weight='semibold'>
             Interesser, intervjufordeling og vurderinger beholdes.

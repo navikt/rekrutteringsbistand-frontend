@@ -1,5 +1,5 @@
 import type { ArbeidsgiverDTO } from '@/app/api/rekrutteringstreff/[...slug]/arbeidsgivere/useArbeidsgivere';
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import type { Romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { AvkortetTekst } from '@/components/AvkortetTekst';
 import { BodyShort, Box, Heading, Tag, VStack } from '@navikt/ds-react';
 
@@ -7,6 +7,7 @@ interface Props {
   arbeidsgivere: ArbeidsgiverDTO[];
   /** Startrom per arbeidsgiverTreffId. Tomt før rotasjonen finnes og på andre treff enn WorkOp. */
   startrom?: Map<string, number>;
+  romvisning: Romvisning;
 }
 
 const startromFor = (
@@ -20,6 +21,7 @@ const startromFor = (
 export default function DeltakendeArbeidsgivere({
   arbeidsgivere,
   startrom = new Map(),
+  romvisning,
 }: Props) {
   // Arbeidsgivere uten startrom kommer sist og beholder rekkefølgen sin.
   const sorterte =
@@ -72,7 +74,11 @@ export default function DeltakendeArbeidsgivere({
                   {rom !== undefined && (
                     // Samme grå tagg som rommet på jobbsøkerradene i Oppmøterad.
                     <div className='mt-1'>
-                      <Tag size='small' variant='moderate'>
+                      <Tag
+                        size='small'
+                        variant='moderate'
+                        className='wrap-anywhere'
+                      >
                         Starter i {romvisning(rom)}
                       </Tag>
                     </div>

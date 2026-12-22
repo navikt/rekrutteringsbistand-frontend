@@ -2,7 +2,7 @@
 
 import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import DraOgSlippHåndtak from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/DraOgSlippHåndtak';
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import type { Romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { AvkortetTekst } from '@/components/AvkortetTekst';
 import { ArrowRightLeftIcon } from '@navikt/aksel-icons';
 import {
@@ -37,6 +37,7 @@ interface JobbsøkerProps {
   navn: string;
   romnummer: number;
   andreRomnumre: number[];
+  romvisning: Romvisning;
   romhandlinger: Romhandlinger;
 }
 
@@ -45,6 +46,7 @@ const Jobbsøkerrad: FC<JobbsøkerProps> = ({
   navn,
   romnummer,
   andreRomnumre,
+  romvisning,
   romhandlinger,
 }) => (
   <HStack gap='space-2' align='center' justify='space-between' wrap={false}>
@@ -91,7 +93,9 @@ const Jobbsøkerrad: FC<JobbsøkerProps> = ({
                   romhandlinger.onFlytt(personTreffId, målromnummer)
                 }
               >
-                {romvisning(målromnummer)}
+                <span className='min-w-0 wrap-anywhere'>
+                  {romvisning(målromnummer)}
+                </span>
               </ActionMenu.Item>
             ))}
           </ActionMenu.Group>
@@ -106,6 +110,7 @@ interface Props {
   startarbeidsgiver?: string;
   /** Romnumrene jobbsøkere kan flyttes til herfra. */
   andreRomnumre: number[];
+  romvisning: Romvisning;
   navnPåJobbsøker: (personTreffId: string) => string;
   idPrefiks: string;
   romhandlinger?: Romhandlinger;
@@ -116,6 +121,7 @@ const Romkort: FC<Props> = ({
   romdata,
   startarbeidsgiver,
   andreRomnumre,
+  romvisning,
   navnPåJobbsøker,
   idPrefiks,
   romhandlinger,
@@ -127,7 +133,7 @@ const Romkort: FC<Props> = ({
 
   const hode = (
     <VStack gap='space-4'>
-      <Heading id={headingId} level='4' size='xsmall'>
+      <Heading id={headingId} level='4' size='xsmall' className='wrap-anywhere'>
         {romvisning(romdata.romnummer)}
       </Heading>
       {startarbeidsgiver && (
@@ -168,6 +174,7 @@ const Romkort: FC<Props> = ({
                   navn={navn}
                   romnummer={romdata.romnummer}
                   andreRomnumre={andreRomnumre}
+                  romvisning={romvisning}
                   romhandlinger={romhandlinger}
                 />
               ) : (

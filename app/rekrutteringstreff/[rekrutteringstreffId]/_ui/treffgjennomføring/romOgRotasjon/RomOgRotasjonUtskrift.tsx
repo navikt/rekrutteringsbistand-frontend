@@ -4,7 +4,7 @@ import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennom
 import Utskriftsdialog, {
   Utskriftsseksjon,
 } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Utskriftsdialog';
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import { lagRomvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { KLOKKESLETT_CELLE_STYLE } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/Rotasjonsmatrise';
 import type {
   Arbeidsgiverplan,
@@ -36,6 +36,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
   onLukk,
 }) => {
   const tilJobbsøkere = variant === 'jobbsøkere';
+  const romvisning = lagRomvisning(rom);
 
   return (
     <Utskriftsdialog
@@ -79,7 +80,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
                 )}
                 <Table size='small'>
                   <caption className='sr-only'>
-                    Arbeidsgivere som kommer til rom {romplan.romnummer}
+                    Arbeidsgivere som kommer til {romvisning(romplan.romnummer)}
                   </caption>
                   <Table.Header>
                     <Table.Row>
@@ -147,7 +148,7 @@ const RomOgRotasjonUtskrift: FC<Props> = ({
                       >
                         {post.startKlokkeslett}–{post.sluttKlokkeslett}
                       </Table.HeaderCell>
-                      <Table.DataCell>
+                      <Table.DataCell className='wrap-anywhere'>
                         {post.romnummer === null
                           ? 'Venter'
                           : romvisning(post.romnummer)}
