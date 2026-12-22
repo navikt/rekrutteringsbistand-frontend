@@ -54,3 +54,13 @@ test('å skrevet med løst ringtegn blir vanlig å og regnes som samme romnavn',
   expect(feltMedFeil(`${'a'.repeat(29)}a\u030a`)).toEqual([]);
   expect(feltMedFeil('Bl\u00e5', 'Bla\u030a')).toEqual([0, 1]);
 });
+
+test('gjentatte og harde mellomrom i romnavn blir ett vanlig mellomrom', () => {
+  expect(
+    valider('Store  \u00a0 salen', 'Rom  2').data?.romnavn.map(
+      ({ navn }) => navn,
+    ),
+  ).toEqual(['Store salen', null]);
+  expect(feltMedFeil('Rom  2', null)).toEqual([0]);
+  expect(feltMedFeil('Rom\u00a02', null)).toEqual([0]);
+});

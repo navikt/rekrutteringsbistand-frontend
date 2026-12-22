@@ -29,6 +29,8 @@ const NavnSchema = z
   .string()
   // NFC gir «å» samme form enten den er skrevet som ett tegn eller som «a» med løst ringtegn.
   .normalize('NFC')
+  // Gjentatte og harde mellomrom vises som ett vanlig mellomrom, så de lagres også slik.
+  .overwrite((navn) => navn.replace(/\p{Zs}+/gu, ' '))
   .trim()
   .max(
     ROMNAVN_MAKS_LENGDE,
