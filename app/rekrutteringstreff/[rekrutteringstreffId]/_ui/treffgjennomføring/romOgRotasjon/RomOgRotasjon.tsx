@@ -25,7 +25,6 @@ import type { Romhandlinger } from '@/app/rekrutteringstreff/[rekrutteringstreff
 import RomnavnDialog from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/RomnavnDialog';
 import { useRomDragOgSlipp } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomDragOgSlipp';
 import { useRomfordelingLagring } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomfordelingLagring';
-import { PencilIcon } from '@navikt/aksel-icons';
 import {
   BodyLong,
   BodyShort,
@@ -168,21 +167,6 @@ const RomOgRotasjon: FC<Props> = ({
             </LocalAlert>
           )}
 
-          <Button
-            type='button'
-            variant='secondary'
-            size='small'
-            icon={<PencilIcon aria-hidden />}
-            className='self-start'
-            disabled={lagrer}
-            onClick={() => {
-              nullstillFeil();
-              setVisRomnavn(true);
-            }}
-          >
-            Endre romnavn
-          </Button>
-
           <Romfordeling
             rom={treffgjennomføring.rom}
             navnPåJobbsøker={navnPåJobbsøker}
@@ -204,6 +188,17 @@ const RomOgRotasjon: FC<Props> = ({
           }}
         >
           Fordel på nytt
+        </Button>
+        <Button
+          type='button'
+          variant='secondary'
+          disabled={lagrer}
+          onClick={() => {
+            nullstillFeil();
+            setVisRomnavn(true);
+          }}
+        >
+          Endre romnavn
         </Button>
       </HStack>
 
