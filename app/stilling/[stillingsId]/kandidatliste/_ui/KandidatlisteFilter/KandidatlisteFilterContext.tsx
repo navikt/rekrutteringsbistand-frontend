@@ -1,14 +1,20 @@
 'use client';
 
-import { AntallPerKategoriPerFilterDTO } from '@/app/api/kandidat/schema.zod';
+import {
+  Aldersgruppe,
+  AntallPerKategoriPerFilterDTO,
+} from '@/app/api/kandidat/schema.zod';
 import {
   parseAsArrayOf,
   parseAsInteger,
   parseAsString,
+  parseAsStringEnum,
   useQueryState,
+  useQueryStates,
 } from 'nuqs';
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
   type FC,
@@ -22,7 +28,18 @@ enum KandidatlisteFilterParam {
   INTERN_STATUS = 'kandidatlsiteInternStatus',
   VIS_SLETTEDE = 'visSlettedeKandidater',
   HENDELSE_TYPE = 'kandidatlisteHendelseType',
+  ALDERSGRUPPE = 'kandidatlisteAldersgruppe',
 }
+
+const aldersgruppeVerdier = Object.values(Aldersgruppe);
+
+const aldersgruppeLabels: Record<Aldersgruppe, string> = {
+  [Aldersgruppe.UNDER_30]: 'Under 30',
+  [Aldersgruppe.OVER_30]: 'Over 30',
+};
+
+export const aldersgruppeLabel = (verdi: string): string =>
+  aldersgruppeLabels[verdi as Aldersgruppe] ?? verdi;
 
 export enum KandidatlisteSortering {
   NAVN_ASC = 'navn-asc',
@@ -52,6 +69,8 @@ export interface KandidatlisteFilterContextProps {
   setVisSlettede: (val: string) => void;
   hendelseFilter: string[];
   setHendelseFilter: (val: string[]) => void;
+  aldersgruppe: Aldersgruppe[];
+  setAldersgruppe: (val: string[]) => void;
   antallPerKategoriPerFilter: AntallPerKategoriPerFilterDTO;
   setAntallPerKategoriPerFilter: (val: AntallPerKategoriPerFilterDTO) => void;
 }
@@ -77,9 +96,31 @@ export const KandidatlisteFilterContextProvider: FC<
 
   const [fritekstSøk, setFritekstSøk] = useState<string>('');
 
-  const [side, setSide] = useQueryState(
-    KandidatlisteFilterParam.SIDE,
-    parseAsInteger.withDefault(1).withOptions({ clearOnDefault: true }),
+  const [kandidatlisteFilterState, setKandidatlisteFilterState] =
+    useQueryStates(
+      {
+        side: parseAsInteger
+          .withDefault(1)
+          .withOptions({ clearOnDefault: true }),
+        aldersgruppe: parseAsArrayOf(parseAsStringEnum(aldersgruppeVerdier))
+          .withDefault([])
+          .withOptions({ clearOnDefault: true }),
+      },
+      {
+        urlKeys: {
+          side: KandidatlisteFilterParam.SIDE,
+          aldersgruppe: KandidatlisteFilterParam.ALDERSGRUPPE,
+        },
+      },
+    );
+
+  const { side, aldersgruppe } = kandidatlisteFilterState;
+
+  const setSide = useCallback(
+    (val: number) => {
+      void setKandidatlisteFilterState({ side: val });
+    },
+    [setKandidatlisteFilterState],
   );
 
   const [visAntall, setVisAntall] = useQueryState(
@@ -99,6 +140,18 @@ export const KandidatlisteFilterContextProvider: FC<
     parseAsArrayOf(parseAsString)
       .withDefault([])
       .withOptions({ clearOnDefault: true }),
+  );
+
+  const setAldersgruppe = useCallback(
+    (val: string[]) => {
+      void setKandidatlisteFilterState({
+        aldersgruppe: val.filter((verdi): verdi is Aldersgruppe =>
+          aldersgruppeVerdier.includes(verdi as Aldersgruppe),
+        ),
+        side: 1,
+      });
+    },
+    [setKandidatlisteFilterState],
   );
 
   const [visSlettede, setVisSlettede] = useQueryState<string>(
@@ -130,6 +183,8 @@ export const KandidatlisteFilterContextProvider: FC<
         setVisSlettede,
         hendelseFilter,
         setHendelseFilter,
+        aldersgruppe,
+        setAldersgruppe,
         antallPerKategoriPerFilter,
         setAntallPerKategoriPerFilter,
       }}

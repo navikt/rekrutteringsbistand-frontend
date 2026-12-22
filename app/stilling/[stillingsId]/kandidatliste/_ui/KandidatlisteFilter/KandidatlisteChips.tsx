@@ -1,4 +1,7 @@
-import { useKandidatlisteFilterContext } from './KandidatlisteFilterContext';
+import {
+  aldersgruppeLabel,
+  useKandidatlisteFilterContext,
+} from './KandidatlisteFilterContext';
 import FilterChip from '@/components/filter/FilterChip';
 import TømFiltre from '@/components/filter/TømFiltre';
 import { Chips } from '@navikt/ds-react';
@@ -24,6 +27,13 @@ export default function KandidatlisteChips() {
             <FilterChip
               type={filter.internStatus}
               setVerdi={filter.setInternStatus}
+            />
+          )}
+          {filter.aldersgruppe.length > 0 && (
+            <FilterChip
+              type={filter.aldersgruppe}
+              setVerdi={filter.setAldersgruppe}
+              mapVerdiNavn={aldersgruppeLabel}
             />
           )}
         </div>

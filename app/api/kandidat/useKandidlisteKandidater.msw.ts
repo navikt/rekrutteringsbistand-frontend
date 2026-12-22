@@ -1,5 +1,6 @@
 import { KandidatAPI } from '@/app/api/api-routes';
 import {
+  Aldersgruppe,
   JobbSøkerDTO,
   KandidatListeKandidatDTO,
   KandidatlisteKandidaterResponseDTO,
@@ -204,8 +205,24 @@ mockJobbSøkere[0] = {
   },
 };
 
+function aldersgruppeFor(person: JobbSøkerDTO): Aldersgruppe | null {
+  const fødselsdato = person.kandidat?.fodselsdato;
+  if (!fødselsdato) return null;
+
+  const fødselsdatoUTC = new Date(`${fødselsdato}T00:00:00Z`);
+  const år = MOCK_NÅ.getUTCFullYear() - fødselsdatoUTC.getUTCFullYear();
+  const harHattFødselsdag =
+    MOCK_NÅ.getUTCMonth() > fødselsdatoUTC.getUTCMonth() ||
+    (MOCK_NÅ.getUTCMonth() === fødselsdatoUTC.getUTCMonth() &&
+      MOCK_NÅ.getUTCDate() >= fødselsdatoUTC.getUTCDate());
+  const alder = harHattFødselsdag ? år : år - 1;
+
+  return alder < 30 ? Aldersgruppe.UNDER_30 : Aldersgruppe.OVER_30;
+}
+
 function beregnAntallPerFilter(
   personer: JobbSøkerDTO[],
+  personerUtenAldersfilter: JobbSøkerDTO[] = personer,
 ): KandidatlisteKandidaterResponseDTO['antallPerKategoriPerFilter'] {
   const internStatus: Record<string, number> = {};
   for (const s of Object.values(InternKandidatstatus)) {
@@ -226,7 +243,16 @@ function beregnAntallPerFilter(
     ).length;
   }
 
-  return { internStatus, visSlettede, kandidatlisteHendelseType };
+  const aldersgruppe: Record<Aldersgruppe, number> = {
+    [Aldersgruppe.UNDER_30]: 0,
+    [Aldersgruppe.OVER_30]: 0,
+  };
+  for (const p of personerUtenAldersfilter) {
+    const gruppe = aldersgruppeFor(p);
+    if (gruppe) aldersgruppe[gruppe]++;
+  }
+
+  return { internStatus, visSlettede, kandidatlisteHendelseType, aldersgruppe };
 }
 
 function sorterKandidatPersoner(
@@ -279,11 +305,13 @@ export const kandidatlisteKandidaterMSWHandler = postMock(
       internStatus?: string[];
       kandidatlisteHendelseType?: string[];
       visSlettede?: boolean;
+      aldersgruppe?: Aldersgruppe[];
     };
     const fritekst = body.fritekst ?? null;
     const internStatus = body.internStatus ?? [];
     const kandidatlisteHendelseType = body.kandidatlisteHendelseType ?? [];
     const visSlettede = body.visSlettede ?? false;
+    const aldersgruppe = body.aldersgruppe ?? [];
 
     let personer = [...mockJobbSøkere];
 
@@ -319,6 +347,14 @@ export const kandidatlisteKandidaterMSWHandler = postMock(
       );
     }
 
+    const personerUtenAldersfilter = personer;
+    if (aldersgruppe.length > 0) {
+      personer = personer.filter((p) => {
+        const gruppe = aldersgruppeFor(p);
+        return gruppe !== null && aldersgruppe.includes(gruppe);
+      });
+    }
+
     const segments = url.pathname.split('/');
     const stillingsId = segments[segments.indexOf('kandidater') - 1];
 
@@ -349,7 +385,10 @@ export const kandidatlisteKandidaterMSWHandler = postMock(
       }));
     }
 
-    const antallPerFilter = beregnAntallPerFilter(personer);
+    const antallPerFilter = beregnAntallPerFilter(
+      personer,
+      personerUtenAldersfilter,
+    );
 
     personer = sorterKandidatPersoner(
       personer,
