@@ -83,13 +83,8 @@ test('endrer romnavn, viser dem i romkort, matrise og oppmøte, og tilbakestille
   let dialog = await åpneRomnavn(page);
   await dialog.getByLabel('Rom 1').fill('fjorden');
   await dialog.getByLabel('Rom 2').fill('Fjorden');
-  await dialog.getByLabel('Rom 3').fill(`${langt}M`);
-  await dialog.getByRole('button', { name: 'Lagre romnavn' }).click();
-  await expect(
-    dialog.getByText('Romnavnet kan ha maks 30 tegn.'),
-  ).toBeVisible();
-  await expect(dialog.getByLabel('Rom 3')).toHaveValue(`${langt}M`);
-  await dialog.getByLabel('Rom 3').fill(langt);
+  await dialog.getByLabel('Rom 3').pressSequentially(`${langt}M`);
+  await expect(dialog.getByLabel('Rom 3')).toHaveValue(langt);
   await dialog.getByRole('button', { name: 'Lagre romnavn' }).click();
   await expect(dialog.getByText(/Et annet rom vises allerede/)).toHaveCount(2);
   // Når det ene navnet endres, forsvinner feilen fra begge feltene.

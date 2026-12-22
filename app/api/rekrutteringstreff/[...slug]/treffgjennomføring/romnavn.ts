@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const ROMNAVN_MAKS_LENGDE = 30;
+export const ROMNAVN_MAKS_LENGDE = 30;
 
 interface RomMedNavn {
   romnummer: number;

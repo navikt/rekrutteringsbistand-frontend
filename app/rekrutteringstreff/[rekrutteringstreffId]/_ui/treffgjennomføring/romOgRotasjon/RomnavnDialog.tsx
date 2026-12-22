@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ROMNAVN_MAKS_LENGDE,
   RomnavnSchema,
   type RomnavnDTO,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/romnavn';
@@ -67,9 +68,9 @@ const Romnavnskjema: FC<SkjemaProps> = ({
         >
           <VStack gap='space-20'>
             <BodyLong>
-              Navnene vises på skjermen og i utskriftene. Lar du feltet stå
-              tomt, brukes romnummeret, for eksempel «Rom 1». Ikke skriv
-              personopplysninger.
+              Navnene vises på skjermen og i utskriftene, og kan ha maks{' '}
+              {ROMNAVN_MAKS_LENGDE} tegn. Lar du feltet stå tomt, brukes
+              romnummeret, for eksempel «Rom 1». Ikke skriv personopplysninger.
             </BodyLong>
             {felt.map(({ romnummer }, indeks) => {
               const arbeidsgiver = navnPåStartarbeidsgiver(romnummer);
@@ -83,6 +84,7 @@ const Romnavnskjema: FC<SkjemaProps> = ({
                   label={`Rom ${romnummer}`}
                   description={arbeidsgiver && `Starter her: ${arbeidsgiver}`}
                   error={errors.romnavn?.[indeks]?.navn?.message}
+                  maxLength={ROMNAVN_MAKS_LENGDE}
                   readOnly={lagrer}
                   autoComplete='off'
                 />
