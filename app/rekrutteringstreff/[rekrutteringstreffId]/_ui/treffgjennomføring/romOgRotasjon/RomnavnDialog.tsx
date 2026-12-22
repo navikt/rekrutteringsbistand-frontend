@@ -9,9 +9,17 @@ import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennom
 import DatagrunnlagFeil from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/DatagrunnlagFeil';
 import Feilvarsel from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Feilvarsel';
 import type { TreffgjennomføringOppdatering } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/treffgjennomføringStegProps';
+import type { useRomnavnDialog } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomnavnDialog';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BodyLong, Button, Modal, TextField, VStack } from '@navikt/ds-react';
-import { useId, type FC } from 'react';
+import {
+  BodyLong,
+  BodyShort,
+  Button,
+  Modal,
+  TextField,
+  VStack,
+} from '@navikt/ds-react';
+import { useEffect, useId, type FC } from 'react';
 import { useForm } from 'react-hook-form';
 
 interface SkjemaProps {
@@ -19,6 +27,7 @@ interface SkjemaProps {
   navnPåStartarbeidsgiver: (romnummer: number) => string | undefined;
   lagrer: boolean;
   feil: string | null;
+  fokuserFørsteFelt: boolean;
   oppdatering: TreffgjennomføringOppdatering;
   onLagre: (romnavn: RomnavnDTO) => Promise<boolean>;
   onLukk: () => void;
@@ -29,6 +38,7 @@ const Romnavnskjema: FC<SkjemaProps> = ({
   navnPåStartarbeidsgiver,
   lagrer,
   feil,
+  fokuserFørsteFelt,
   oppdatering,
   onLagre,
   onLukk,
@@ -38,6 +48,7 @@ const Romnavnskjema: FC<SkjemaProps> = ({
     register,
     handleSubmit,
     getValues,
+    setFocus,
     formState: { errors },
   } = useForm<RomnavnDTO>({
     resolver: zodResolver(RomnavnSchema),
@@ -53,6 +64,11 @@ const Romnavnskjema: FC<SkjemaProps> = ({
   const felt = getValues('romnavn');
   const antallRomErEndret = felt.length !== rom.length;
   const { tilstandErUbekreftet, henterPåNytt, prøvHentingPåNytt } = oppdatering;
+
+  // «Hent på nytt» forsvinner når skjemaet vises, så fokus må flyttes.
+  useEffect(() => {
+    if (fokuserFørsteFelt) setFocus('romnavn.0.navn');
+  }, [fokuserFørsteFelt, setFocus]);
 
   const lagre = handleSubmit(async (verdier) => {
     if (await onLagre(verdier)) onLukk();
@@ -131,18 +147,44 @@ const Romnavnskjema: FC<SkjemaProps> = ({
   );
 };
 
-interface Props extends SkjemaProps {
-  åpen: boolean;
+interface HentingProps {
+  dialog: ReturnType<typeof useRomnavnDialog>;
+  onLukk: () => void;
 }
+
+const Romnavnhenting: FC<HentingProps> = ({ dialog, onLukk }) => (
+  <>
+    <Modal.Body>
+      <div role='status'>
+        {!dialog.hentingFeilet && <BodyShort>Henter romnavnene.</BodyShort>}
+      </div>
+      {dialog.hentingFeilet && (
+        <DatagrunnlagFeil
+          henter={dialog.henter}
+          onHentPåNytt={dialog.hentPåNytt}
+          tittel='Kunne ikke hente romnavnene'
+          beskrivelse='Andre kan ha endret navnene. Hent dem på nytt før du redigerer.'
+        />
+      )}
+    </Modal.Body>
+    <Modal.Footer>
+      <Button type='button' variant='secondary' onClick={onLukk}>
+        Avbryt
+      </Button>
+    </Modal.Footer>
+  </>
+);
+
+type Props = Omit<SkjemaProps, 'fokuserFørsteFelt'> & HentingProps;
 
 /**
  * Gir alle rommene navn samlet. Portalen holder dialogen utenfor stegets
  * fieldset, som deaktiveres når tilstanden er ubekreftet.
  */
-const RomnavnDialog: FC<Props> = ({ åpen, ...skjemaProps }) => (
+const RomnavnDialog: FC<Props> = ({ dialog, ...skjemaProps }) => (
   <Modal
     portal
-    open={åpen}
+    open={dialog.åpen}
     header={{ heading: 'Endre romnavn' }}
     width='small'
     onBeforeClose={() =>
@@ -150,7 +192,15 @@ const RomnavnDialog: FC<Props> = ({ åpen, ...skjemaProps }) => (
     }
     onClose={skjemaProps.onLukk}
   >
-    {åpen && <Romnavnskjema {...skjemaProps} />}
+    {dialog.åpen &&
+      (dialog.henter || dialog.hentingFeilet ? (
+        <Romnavnhenting dialog={dialog} onLukk={skjemaProps.onLukk} />
+      ) : (
+        <Romnavnskjema
+          {...skjemaProps}
+          fokuserFørsteFelt={dialog.erHentetEtterFeil}
+        />
+      ))}
   </Modal>
 );
 

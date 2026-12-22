@@ -25,6 +25,7 @@ import type { Romhandlinger } from '@/app/rekrutteringstreff/[rekrutteringstreff
 import RomnavnDialog from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/RomnavnDialog';
 import { useRomDragOgSlipp } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomDragOgSlipp';
 import { useRomfordelingLagring } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomfordelingLagring';
+import { useRomnavnDialog } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/romOgRotasjon/useRomnavnDialog';
 import {
   BodyLong,
   BodyShort,
@@ -53,7 +54,6 @@ const RomOgRotasjon: FC<Props> = ({
   onNeste,
 }) => {
   const [visFordelPåNytt, setVisFordelPåNytt] = useState(false);
-  const [visRomnavn, setVisRomnavn] = useState(false);
   const [lagrerMøteoppsett, setLagrerMøteoppsett] = useState(false);
   const { navnPåJobbsøker } = useMemo(
     () => lagJobbsøkeroppslag(jobbsøkere, treffgjennomføring),
@@ -78,6 +78,10 @@ const RomOgRotasjon: FC<Props> = ({
     romvisning: lagRomvisning(treffgjennomføring.rom),
     oppdatering,
   });
+  const romnavnDialog = useRomnavnDialog(
+    rekrutteringstreffId,
+    oppdatering.brukLagretSvar,
+  );
   const romSomVisesLikt = romMedLiktNavn(treffgjennomføring.rom);
   const navnPåStartarbeidsgiver = (romnummer: number) => {
     const rotasjon = treffgjennomføring.arbeidsgiverRekkefølge.find(
@@ -148,7 +152,7 @@ const RomOgRotasjon: FC<Props> = ({
           />
 
           {/* Feil fra romnavnene vises i dialogen så lenge den er åpen. */}
-          {feil && !visRomnavn && <Feilvarsel>{feil}</Feilvarsel>}
+          {feil && !romnavnDialog.åpen && <Feilvarsel>{feil}</Feilvarsel>}
 
           {romSomVisesLikt.length > 0 && (
             <LocalAlert as='div' status='warning'>
@@ -195,7 +199,7 @@ const RomOgRotasjon: FC<Props> = ({
           disabled={lagrer}
           onClick={() => {
             nullstillFeil();
-            setVisRomnavn(true);
+            romnavnDialog.åpne();
           }}
         >
           Endre romnavn
@@ -211,7 +215,7 @@ const RomOgRotasjon: FC<Props> = ({
       />
 
       <RomnavnDialog
-        åpen={visRomnavn}
+        dialog={romnavnDialog}
         rom={treffgjennomføring.rom}
         navnPåStartarbeidsgiver={navnPåStartarbeidsgiver}
         lagrer={lagrerRom}
@@ -220,7 +224,7 @@ const RomOgRotasjon: FC<Props> = ({
         onLagre={endreRomnavn}
         onLukk={() => {
           nullstillFeil();
-          setVisRomnavn(false);
+          romnavnDialog.lukk();
         }}
       />
 
