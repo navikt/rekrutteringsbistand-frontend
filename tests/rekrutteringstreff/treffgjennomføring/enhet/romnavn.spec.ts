@@ -48,3 +48,9 @@ test('rom kan ikke vises likt, heller ikke med standardnavnet til et annet rom',
   // Rom 2 har eget navn, så «Rom 2» er ledig. To rom kan også bytte navn.
   expect(feltMedFeil('Rom 2', 'Rom 1')).toEqual([]);
 });
+
+test('å skrevet med løst ringtegn blir vanlig å og regnes som samme romnavn', () => {
+  expect(valider('Bla\u030a').data?.romnavn[0].navn).toBe('Bl\u00e5');
+  expect(feltMedFeil(`${'a'.repeat(29)}a\u030a`)).toEqual([]);
+  expect(feltMedFeil('Bl\u00e5', 'Bla\u030a')).toEqual([0, 1]);
+});

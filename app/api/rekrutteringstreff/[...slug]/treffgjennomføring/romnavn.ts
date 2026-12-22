@@ -27,6 +27,8 @@ export const romMedLiktNavn = <Rom extends RomMedNavn>(rom: Rom[]): Rom[] =>
 
 const NavnSchema = z
   .string()
+  // NFC gir «å» samme form enten den er skrevet som ett tegn eller som «a» med løst ringtegn.
+  .normalize('NFC')
   .trim()
   .max(
     ROMNAVN_MAKS_LENGDE,
