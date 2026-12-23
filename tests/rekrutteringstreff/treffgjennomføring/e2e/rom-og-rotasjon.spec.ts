@@ -148,7 +148,7 @@ test('beholder romnavnene brukeren skrev når lagringen feiler', async ({
   let hentingFeiler = false;
   await page.route('**/workop/treffgjennomforing-og-oppfolging', (route) =>
     hentingFeiler
-      ? route.fulfill({ status: 500, json: { feil: 'Syntetisk hentefeil' } })
+      ? route.fulfill({ status: 200, json: { feil: 'Ufullstendig svar' } })
       : route.fallback(),
   );
   const dialog = await åpneRomnavn(page);
@@ -176,6 +176,39 @@ test('beholder romnavnene brukeren skrev når lagringen feiler', async ({
       .getByRole('region', { name: 'Romfordeling' })
       .getByRole('region', { name: 'Fjorden' }),
   ).toBeVisible();
+});
+
+test('påstår ikke at romnavnene ikke ble lagret når antall rom er endret', async ({
+  page,
+}) => {
+  await åpneRomOgRotasjon(page);
+  const dialog = await åpneRomnavn(page);
+  await dialog.getByLabel('Rom 1').fill('Fjorden');
+  await page.route('**/treffgjennomforing/romnavn', (route) =>
+    route.fulfill({ status: 500, json: { feil: 'Syntetisk tapt svar' } }),
+  );
+  await page.route(
+    '**/workop/treffgjennomforing-og-oppfolging',
+    async (route) => {
+      const respons = await route.fetch();
+      const data = TreffgjennomføringSchema.parse(await respons.json());
+      await route.fulfill({
+        response: respons,
+        json: {
+          ...data,
+          rom: [...data.rom, { romnummer: 6, navn: null, jobbsøkere: [] }],
+        },
+      });
+    },
+  );
+  await dialog.getByRole('button', { name: 'Lagre romnavn' }).click();
+
+  await expect(
+    dialog.getByText(/Antall rom er endret, og vi vet ikke om romnavnene/),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Lagre romnavn' }),
+  ).toBeDisabled();
 });
 
 test('henter romnavnene på nytt når dialogen åpnes, så navn andre har lagret, beholdes', async ({
@@ -223,41 +256,46 @@ test('henter romnavnene på nytt når dialogen åpnes, så navn andre har lagret
   await expect(dialog).toBeHidden();
 });
 
-test('romnavn kan ikke redigeres før de er hentet når hentingen feiler', async ({
-  page,
-}) => {
-  await åpneRomOgRotasjon(page);
-  let hentingFeiler = true;
-  await page.route('**/workop/treffgjennomforing-og-oppfolging', (route) =>
-    hentingFeiler
-      ? route.fulfill({ status: 500, json: { feil: 'Syntetisk hentefeil' } })
-      : route.fallback(),
-  );
+for (const [feil, status] of [
+  ['serverfeil', 500],
+  ['ufullstendig svar', 200],
+] as const) {
+  test(`romnavn kan ikke redigeres før de er hentet når hentingen gir ${feil}`, async ({
+    page,
+  }) => {
+    await åpneRomOgRotasjon(page);
+    let hentingFeiler = true;
+    await page.route('**/workop/treffgjennomforing-og-oppfolging', (route) =>
+      hentingFeiler
+        ? route.fulfill({ status, json: { feil: 'Syntetisk hentefeil' } })
+        : route.fallback(),
+    );
 
-  let dialog = await åpneRomnavn(page);
-  const hentPåNytt = dialog.getByRole('button', { name: 'Hent på nytt' });
-  await expect(hentPåNytt).toBeVisible();
-  await expect(dialog.getByRole('textbox')).toHaveCount(0);
-  await expect(
-    dialog.getByRole('button', { name: 'Lagre romnavn' }),
-  ).toHaveCount(0);
+    let dialog = await åpneRomnavn(page);
+    const hentPåNytt = dialog.getByRole('button', { name: 'Hent på nytt' });
+    await expect(hentPåNytt).toBeVisible();
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expect(
+      dialog.getByRole('button', { name: 'Lagre romnavn' }),
+    ).toHaveCount(0);
 
-  // Resten av steget kan brukes selv om romnavnene ikke kunne hentes.
-  await dialog.getByRole('button', { name: 'Avbryt' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole('button', { name: 'Fordel på nytt' }),
-  ).toBeEnabled();
+    // Resten av steget kan brukes selv om romnavnene ikke kunne hentes.
+    await dialog.getByRole('button', { name: 'Avbryt' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Fordel på nytt' }),
+    ).toBeEnabled();
 
-  dialog = await åpneRomnavn(page);
-  await expect(hentPåNytt).toBeVisible();
-  hentingFeiler = false;
-  await hentPåNytt.click();
-  await expect(dialog.getByLabel('Rom 1')).toBeFocused();
-  await expect(
-    dialog.getByRole('button', { name: 'Lagre romnavn' }),
-  ).toBeEnabled();
-});
+    dialog = await åpneRomnavn(page);
+    await expect(hentPåNytt).toBeVisible();
+    hentingFeiler = false;
+    await hentPåNytt.click();
+    await expect(dialog.getByLabel('Rom 1')).toBeFocused();
+    await expect(
+      dialog.getByRole('button', { name: 'Lagre romnavn' }),
+    ).toBeEnabled();
+  });
+}
 
 test('advarer når et romnavn er blitt likt standardnavnet på et annet rom', async ({
   page,

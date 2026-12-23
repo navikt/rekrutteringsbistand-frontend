@@ -1,8 +1,6 @@
 'use client';
 
-import { getAPIwithSchema } from '@/app/api/fetcher';
-import { treffgjennomføringEndepunkt } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringEndepunkter';
-import { TreffgjennomføringSchema } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { hentTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/useTreffgjennomføring';
 import type { TreffgjennomføringOppdatering } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/treffgjennomføringStegProps';
 import { RekbisError } from '@/util/rekbisError';
 import { useRef, useState } from 'react';
@@ -28,9 +26,7 @@ export const useRomnavnDialog = (
     const denne = ++sisteHenting.current;
     setHenter(true);
     try {
-      const oppdatert = await getAPIwithSchema(TreffgjennomføringSchema)(
-        treffgjennomføringEndepunkt(rekrutteringstreffId),
-      );
+      const oppdatert = await hentTreffgjennomføring(rekrutteringstreffId);
       // Et svar som kommer etter at dialogen er lukket, kan være eldre enn cachen.
       if (denne !== sisteHenting.current) return;
       await brukLagretSvar(oppdatert);

@@ -117,7 +117,7 @@ const Romnavnskjema: FC<SkjemaProps> = ({
               feil && (
                 <Feilvarsel>
                   {antallRomErEndret
-                    ? 'Romnavnene ble ikke lagret fordi antall rom er endret. Lukk dialogen og åpne den på nytt.'
+                    ? 'Antall rom er endret, og vi vet ikke om romnavnene ble lagret. Lukk dialogen, åpne den på nytt og se over navnene.'
                     : feil}
                 </Feilvarsel>
               )

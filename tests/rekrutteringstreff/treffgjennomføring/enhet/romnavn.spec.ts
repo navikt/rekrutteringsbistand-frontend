@@ -25,12 +25,13 @@ test('rommet vises med eget navn når det finnes, ellers med nummer', () => {
   ]);
 });
 
-test('romnavn trimmes, og tomt navn og eget standardnavn blir null', () => {
+test('romnavn trimmes, og bare tomt navn blir null', () => {
+  // Et navn likt standardnavnet beholdes, så det ikke endres når rommet får nytt nummer.
   expect(
-    valider('  Fjorden ', '   ', 'ROM 3', null).data?.romnavn.map(
+    valider('  Fjorden ', '   ', 'Rom 3', null).data?.romnavn.map(
       ({ navn }) => navn,
     ),
-  ).toEqual(['Fjorden', null, null, null]);
+  ).toEqual(['Fjorden', null, 'Rom 3', null]);
 });
 
 test('romnavn kan ha 30 tegn etter trimming og ingen kontrolltegn', () => {
@@ -60,7 +61,7 @@ test('gjentatte og harde mellomrom i romnavn blir ett vanlig mellomrom', () => {
     valider('Store  \u00a0 salen', 'Rom  2').data?.romnavn.map(
       ({ navn }) => navn,
     ),
-  ).toEqual(['Store salen', null]);
+  ).toEqual(['Store salen', 'Rom 2']);
   expect(feltMedFeil('Rom  2', null)).toEqual([0]);
   expect(feltMedFeil('Rom\u00a02', null)).toEqual([0]);
 });

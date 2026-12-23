@@ -139,6 +139,13 @@ export const putApi = async (
 ): Promise<unknown> =>
   medTomStreng(await fetcher.put(url, body, tilValg(options)));
 
+export const putApiUtenRetry = async (
+  url: string,
+  body: object,
+  options?: fetchOptions,
+): Promise<unknown> =>
+  medTomStreng(await fetcherUtenRetry.put(url, body, tilValg(options)));
+
 export const deleteApi = async (
   url: string,
   body?: object,

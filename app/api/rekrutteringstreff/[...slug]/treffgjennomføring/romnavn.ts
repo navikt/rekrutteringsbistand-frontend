@@ -45,18 +45,7 @@ const NavnSchema = z
 /** Samme regler som backend har for romnavn. */
 export const RomnavnSchema = z.object({
   romnavn: z
-    .array(
-      z
-        .object({ romnummer: z.number().int().min(1), navn: NavnSchema })
-        .transform(({ romnummer, navn }) => ({
-          romnummer,
-          // Rommets eget standardnavn lagres ikke, slik at det følger nummeret.
-          navn:
-            navn?.toLowerCase() === standardnavn(romnummer).toLowerCase()
-              ? null
-              : navn,
-        })),
-    )
+    .array(z.object({ romnummer: z.number().int().min(1), navn: NavnSchema }))
     .superRefine((rom, ctx) => {
       const like = new Set(romMedLiktNavn(rom));
       rom.forEach((ettRom, indeks) => {

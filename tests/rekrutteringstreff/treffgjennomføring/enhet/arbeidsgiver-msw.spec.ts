@@ -944,7 +944,7 @@ test('romnavnene erstattes samlet og overlever flytting, ny fordeling og ny arbe
   expect(
     (await lagreRomnavn([' Fjorden ', 'Fjellet', ' ', 'rom 4', null])).status,
   ).toBe(200);
-  expect(await navn()).toEqual(['Fjorden', 'Fjellet', null, null, null]);
+  expect(await navn()).toEqual(['Fjorden', 'Fjellet', null, 'rom 4', null]);
 
   // To rom kan bytte navn i samme lagring.
   expect(
