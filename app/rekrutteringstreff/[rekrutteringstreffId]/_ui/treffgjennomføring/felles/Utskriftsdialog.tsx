@@ -81,6 +81,7 @@ export const Utskriftsseksjon: FC<{
       level='2'
       size='medium'
       spacing={tittelSpacing ?? true}
+      className='wrap-anywhere'
     >
       {tittel}
     </Heading>

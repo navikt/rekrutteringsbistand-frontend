@@ -1,11 +1,7 @@
 'use client';
 
-import { getAPIwithSchema } from '@/app/api/fetcher';
-import { treffgjennomføringEndepunkt } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringEndepunkter';
-import {
-  TreffgjennomføringSchema,
-  type TreffgjennomføringDTO,
-} from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
+import { hentTreffgjennomføring } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/useTreffgjennomføring';
 import { RekbisError } from '@/util/rekbisError';
 import { useRef, useState } from 'react';
 import type { KeyedMutator } from 'swr';
@@ -27,9 +23,7 @@ export const useTreffgjennomføringOppdatering = (
       setHenterPåNytt(true);
       try {
         await brukLagretSvar(
-          await getAPIwithSchema(TreffgjennomføringSchema)(
-            treffgjennomføringEndepunkt(rekrutteringstreffId),
-          ),
+          await hentTreffgjennomføring(rekrutteringstreffId),
         );
         setTilstandErUbekreftet(false);
         setHenterPåNytt(false);
@@ -58,6 +52,8 @@ export const useTreffgjennomføringOppdatering = (
       brukLagretSvar,
       hentBekreftetTilstand,
       tilstandErUbekreftet,
+      henterPåNytt,
+      prøvHentingPåNytt,
     },
     tilstandErUbekreftet,
     henterPåNytt,

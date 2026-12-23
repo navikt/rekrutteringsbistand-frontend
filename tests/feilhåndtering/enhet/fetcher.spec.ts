@@ -6,6 +6,7 @@ import {
   deleteApi,
 } from '@/app/api/fetcher';
 import { inviterJobbsøkere } from '@/app/api/rekrutteringstreff/[...slug]/jobbsøkere/inviterJobbsøkere';
+import { lagreRomnavn } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/mutations';
 import { opprettRekrutteringstreff } from '@/app/api/rekrutteringstreff/mutations';
 import { opprettNyStilling } from '@/app/api/stilling/ny-stilling/opprettNyStilling';
 import { oppdaterStilling } from '@/app/api/stilling/oppdater-stilling/oppdaterStilling';
@@ -49,6 +50,21 @@ test('batchinvitasjon forsøkes bare én gang ved transportfeil', async () => {
   };
   await expect(
     inviterJobbsøkere('test-treff', ['TEST-PERSON-1']),
+  ).rejects.toBeInstanceOf(RekbisError);
+  expect(forsøk).toBe(1);
+});
+
+test('romnavn lagres bare én gang ved transportfeil, så nyere navn ikke overskrives', async () => {
+  let forsøk = 0;
+  globalThis.fetch = async (_url, options) => {
+    forsøk++;
+    expect(options?.method).toBe('PUT');
+    throw new TypeError('Failed to fetch');
+  };
+  await expect(
+    lagreRomnavn('test-treff', {
+      romnavn: [{ romnummer: 1, navn: 'Fjorden' }],
+    }),
   ).rejects.toBeInstanceOf(RekbisError);
   expect(forsøk).toBe(1);
 });

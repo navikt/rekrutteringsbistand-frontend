@@ -8,6 +8,7 @@ import { beregnRotasjonsplan } from './rotasjonsplan';
 import { lagArbeidsgiverplaner, lagRomplaner } from './utskriftsplan';
 import type { RomDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import { lagArbeidsgiveroppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/arbeidsgivere';
+import { lagRomvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import type { StegBasisProps } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/treffgjennomføringStegProps';
 import { PrinterSmallIcon } from '@navikt/aksel-icons';
 import {
@@ -112,6 +113,7 @@ const Arbeidsgiverrotasjon: FC<Props> = ({
           <Rotasjonsmatrise
             rotasjonsplan={rotasjonsplan}
             harVenteplasser={harVenteplasser}
+            romvisning={lagRomvisning(rom)}
             navnForArbeidsgiver={navnPåArbeidsgiver}
           />
         </VStack>

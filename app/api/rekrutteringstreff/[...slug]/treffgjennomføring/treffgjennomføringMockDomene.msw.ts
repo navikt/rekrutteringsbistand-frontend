@@ -56,6 +56,7 @@ export const fordelJobbsøkerePåRom = (
 
   return Array.from({ length: antallRom }, (_, romindeks) => ({
     romnummer: romindeks + 1,
+    navn: null,
     jobbsøkere: personTreffIder.filter(
       (_, personindeks) => personindeks % antallRom === romindeks,
     ),
@@ -204,7 +205,7 @@ export const oppdaterRomEtterOppmøte = (
 
 /**
  * Sletting av en arbeidsgiver: startrommet fjernes, og romnumrene over blir
- * ett lavere. Før møteoppsettet er lagret kan rommet ha personer. De fordeles
+ * ett lavere. Navnene følger rommene sine. Før møteoppsettet er lagret kan rommet ha personer. De fordeles
  * da på rommet med færrest personer (laveste romnummer ved likt). Finnes
  * ingen andre rom, havner alle i rom 1. Etter lagring er rommet alltid tomt,
  * fordi slettingen ellers avvises.
@@ -217,11 +218,13 @@ export const fjernRomVedSletting = (
   const gjenstående = eksisterendeRom
     .filter((rom) => rom.romnummer !== romnummer)
     .map((rom) => ({
+      ...rom,
       romnummer: rom.romnummer > romnummer ? rom.romnummer - 1 : rom.romnummer,
       jobbsøkere: [...rom.jobbsøkere],
     }));
   const personer = fjernet?.jobbsøkere ?? [];
-  if (gjenstående.length === 0) return [{ romnummer: 1, jobbsøkere: personer }];
+  if (gjenstående.length === 0)
+    return [{ romnummer: 1, navn: null, jobbsøkere: personer }];
 
   for (const personTreffId of personer) {
     const romMedFærrest = gjenstående.reduce((minsteRom, rom) =>

@@ -30,6 +30,9 @@ export const flyttJobbsøkerRomEndepunkt = (
 export const fordelRomEndepunkt = (rekrutteringstreffId: string) =>
   `${treffgjennomføringOppdaterEndepunkt(rekrutteringstreffId)}/romfordeling/fordel`;
 
+export const romnavnEndepunkt = (rekrutteringstreffId: string) =>
+  `${treffgjennomføringOppdaterEndepunkt(rekrutteringstreffId)}/romnavn`;
+
 export const interesseEndepunkt = (rekrutteringstreffId: string) =>
   `${treffgjennomføringOppdaterEndepunkt(rekrutteringstreffId)}/interesse`;
 

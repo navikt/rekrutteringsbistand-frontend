@@ -13,6 +13,8 @@ const VurderingsvalgSchema = z.enum(['AKTUELL', 'KANSKJE', 'IKKE_AKTUELL']);
 
 const RomSchema = z.object({
   romnummer: z.number().int().min(1),
+  /** Eget navn på rommet. Mangler det, vises «Rom N». */
+  navn: z.string().nullish(),
   jobbsøkere: z.array(z.string()),
 });
 

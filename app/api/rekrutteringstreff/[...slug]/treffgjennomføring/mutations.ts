@@ -1,3 +1,4 @@
+import type { RomnavnDTO } from './romnavn';
 import {
   fordelIntervjuerEndepunkt,
   fordelRomEndepunkt,
@@ -6,6 +7,7 @@ import {
   intervjufordelingEndepunkt,
   møteoppsettEndepunkt,
   oppmøteEndepunkt,
+  romnavnEndepunkt,
   stegEndepunkt,
   vurderingerEndepunkt,
 } from './treffgjennomføringEndepunkter';
@@ -18,7 +20,7 @@ import {
   type TreffgjennomføringDTO,
   type VurderingDTO,
 } from './treffgjennomføringSchema';
-import { postApi, putApi } from '@/app/api/fetcher';
+import { postApi, putApi, putApiUtenRetry } from '@/app/api/fetcher';
 
 /** Alle endringer svarer med hele den oppdaterte treffgjennomføringen. */
 const sendEndring = async (
@@ -63,6 +65,18 @@ export const oppdaterRomplassering = (
 
 export const fordelRom = (rekrutteringstreffId: string) =>
   sendEndring('POST', fordelRomEndepunkt(rekrutteringstreffId));
+
+/**
+ * Lagringen erstatter alle navnene. Et nytt forsøk etter et tapt svar kan
+ * overskrive navn andre har lagret i mellomtiden, så den sendes bare én gang.
+ */
+export const lagreRomnavn = async (
+  rekrutteringstreffId: string,
+  romnavn: RomnavnDTO,
+) =>
+  TreffgjennomføringSchema.parse(
+    await putApiUtenRetry(romnavnEndepunkt(rekrutteringstreffId), romnavn),
+  );
 
 export const oppdaterInteresse = (
   rekrutteringstreffId: string,

@@ -24,12 +24,13 @@ export const useBekreftetLagring = (
     useState(false);
   const [statusmelding, setStatusmelding] = useState<string | null>(null);
 
+  /** Gir true når endringen er bekreftet lagret. */
   const utfør = async (
     lagreTilServer: () => Promise<TreffgjennomføringDTO>,
     meldinger: Meldinger,
     /** Fjerner en optimistisk visning når svaret eller feilen er kommet. */
     forkastOptimistisk?: () => void,
-  ) => {
+  ): Promise<boolean> => {
     setFeil(null);
     setStatusmelding(null);
     setLagrer(true);
@@ -37,12 +38,14 @@ export const useBekreftetLagring = (
       await oppdatering.brukLagretSvar(await lagreTilServer());
       setStatusmelding(meldinger.lagret);
       forkastOptimistisk?.();
+      return true;
     } catch (error) {
       RekbisError.ensure(error);
       forkastOptimistisk?.();
       setVenterPåBekreftetTilstand(true);
       await oppdatering.hentBekreftetTilstand();
       setFeil(meldinger.feil);
+      return false;
     } finally {
       setVenterPåBekreftetTilstand(false);
       setLagrer(false);

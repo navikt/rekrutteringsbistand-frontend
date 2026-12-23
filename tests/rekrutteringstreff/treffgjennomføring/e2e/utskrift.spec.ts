@@ -90,6 +90,34 @@ test('skriver ut romplanen med deltakernummer og fullt navn', async ({
   expect(tekst).toContain('1. Marius Etternavn01');
 });
 
+test('begge utskriftene viser egne romnavn', async ({ page }) => {
+  const langt = 'M'.repeat(30);
+  await åpneRomOgRotasjon(page);
+  await page.getByRole('button', { name: 'Endre romnavn' }).click();
+  const romnavn = page.getByRole('dialog', { name: 'Endre romnavn' });
+  await romnavn.getByLabel('Rom 1').fill(langt);
+  await romnavn.getByRole('button', { name: 'Lagre romnavn' }).click();
+  await expect(romnavn).toBeHidden();
+
+  await page.getByRole('button', { name: 'Utskrift til jobbsøkere' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Utskrift til jobbsøkere' });
+  await expect(
+    dialog
+      .getByRole('region', { name: langt })
+      .getByRole('table', { name: `Arbeidsgivere som kommer til ${langt}` }),
+  ).toBeVisible();
+  await expect(dialog.getByText('Rom 1', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page
+    .getByRole('button', { name: 'Utskrift til arbeidsgivere' })
+    .click();
+  dialog = page.getByRole('dialog', { name: 'Utskrift til arbeidsgivere' });
+  await expect(dialog.getByRole('cell', { name: langt })).toHaveCount(5);
+  await expect(dialog.getByRole('cell', { name: 'Rom 1' })).toHaveCount(0);
+});
+
 test('skriver bare ut inkluderte intervjuer med deltakernummer og fullt navn', async ({
   page,
 }) => {

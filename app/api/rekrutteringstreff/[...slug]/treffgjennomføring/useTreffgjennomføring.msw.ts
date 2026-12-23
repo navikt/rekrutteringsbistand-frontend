@@ -4,6 +4,7 @@ import {
   harRegistreringer,
   tellRegistreringer,
 } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/registreringer';
+import { RomnavnSchema } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/romnavn';
 import {
   fordelIntervjuerForenklet,
   fordelJobbsøkerePåRom,
@@ -427,12 +428,55 @@ export const fordelRomMSWHandler = postMock(
     const rom = fordelJobbsøkerePåRom(
       treffgjennomføring.oppmøte,
       treffgjennomføring.antallRom,
-    );
+    ).map((rom) => ({
+      ...rom,
+      navn:
+        treffgjennomføring.rom.find(
+          ({ romnummer }) => romnummer === rom.romnummer,
+        )?.navn ?? null,
+    }));
 
     return HttpResponse.json(
       lagre(request, treffId, {
         ...treffgjennomføring,
         rom,
+      }),
+    );
+  },
+);
+
+export const romnavnMSWHandler = putMock(
+  `${TREFFGJENNOMFØRING_STI}/romnavn`,
+  async ({ params, request }) => {
+    const treffId = treffIdFra(params);
+    const workOpFeil = validerWorkOp(treffId);
+    if (workOpFeil) return workOpFeil;
+
+    const treffgjennomføring = hentTreffgjennomføring(request, treffId);
+    // Rommene finnes fra første oppmøte. Møteoppsettet trenger ikke være lagret.
+    if (treffgjennomføring.rom.length === 0) {
+      return feilrespons('Treffet har ingen rom ennå', 400);
+    }
+    const resultat = RomnavnSchema.safeParse(await request.json());
+    if (!resultat.success) return feilrespons('Ugyldige romnavn.', 400);
+
+    const navnPåRom = new Map(
+      resultat.data.romnavn.map(({ romnummer, navn }) => [romnummer, navn]),
+    );
+    if (
+      resultat.data.romnavn.length !== treffgjennomføring.antallRom ||
+      treffgjennomføring.rom.some(({ romnummer }) => !navnPåRom.has(romnummer))
+    ) {
+      return feilrespons('Alle rom må være med nøyaktig én gang.', 400);
+    }
+
+    return HttpResponse.json(
+      lagre(request, treffId, {
+        ...treffgjennomføring,
+        rom: treffgjennomføring.rom.map((rom) => ({
+          ...rom,
+          navn: navnPåRom.get(rom.romnummer) ?? null,
+        })),
       }),
     );
   },

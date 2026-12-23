@@ -4,7 +4,10 @@ import { tellRegistreringer } from '@/app/api/rekrutteringstreff/[...slug]/treff
 import type { TreffgjennomføringDTO } from '@/app/api/rekrutteringstreff/[...slug]/treffgjennomføring/treffgjennomføringSchema';
 import Autolagringsstatus from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/Autolagringsstatus';
 import type { Navnvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/deltakernavn';
-import { lagRomoppslag } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
+import {
+  lagRomoppslag,
+  lagRomvisning,
+} from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import Oppmøterad from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/oppmøte/Oppmøterad';
 import LitenPaginering from '@/components/paginering/LitenPaginering';
 import {
@@ -56,6 +59,8 @@ export default function Oppmøteliste({
 }: Props) {
   const oppmøteSet = new Set(treffgjennomføring.oppmøte);
   const romnummerFor = lagRomoppslag(erWorkOp ? treffgjennomføring.rom : []);
+
+  const romvisning = lagRomvisning(treffgjennomføring.rom);
 
   const total = antallPåmeldte;
   const skalVisePaginering = total > JOBBSØKERE_PER_SIDE;
@@ -116,13 +121,16 @@ export default function Oppmøteliste({
           <VStack as='ul' gap='space-4' aria-label='Jobbsøkere'>
             {jobbsøkere.map((jobbsøker) => {
               const navn = visNavn(jobbsøker, jobbsøker.personTreffId);
+              const romnummer = romnummerFor.get(jobbsøker.personTreffId);
               return (
                 <Oppmøterad
                   key={jobbsøker.personTreffId}
                   jobbsøker={jobbsøker}
                   navn={navn}
                   erMøtt={oppmøteSet.has(jobbsøker.personTreffId)}
-                  romnummer={romnummerFor.get(jobbsøker.personTreffId)}
+                  rom={
+                    romnummer === undefined ? undefined : romvisning(romnummer)
+                  }
                   registreringer={tellRegistreringer(
                     treffgjennomføring,
                     jobbsøker.personTreffId,

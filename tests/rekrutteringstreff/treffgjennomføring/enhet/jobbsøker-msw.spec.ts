@@ -301,9 +301,9 @@ test('første oppmøte på WorkOp fordeler rom straks, og møteoppsettet beholde
   const fordelt = await hent();
   expect(fordelt.gjeldendeSteg).toBe('OPPMØTE');
   expect(fordelt.rom.slice(0, 3)).toEqual([
-    { romnummer: 1, jobbsøkere: ['mock-js-001'] },
-    { romnummer: 2, jobbsøkere: ['mock-js-002'] },
-    { romnummer: 3, jobbsøkere: ['mock-js-003'] },
+    { romnummer: 1, navn: null, jobbsøkere: ['mock-js-001'] },
+    { romnummer: 2, navn: null, jobbsøkere: ['mock-js-002'] },
+    { romnummer: 3, navn: null, jobbsøkere: ['mock-js-003'] },
   ]);
   expect(fordelt.arbeidsgiverRekkefølge).toHaveLength(5);
 

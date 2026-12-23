@@ -1,5 +1,4 @@
 import { beskrivRegistreringer } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/beskrivRegistreringer';
-import { romvisning } from '@/app/rekrutteringstreff/[rekrutteringstreffId]/_ui/treffgjennomføring/felles/romvisning';
 import { RekbisError } from '@/util/rekbisError';
 import { z } from 'zod';
 
@@ -38,7 +37,7 @@ const somListe = (deler: string[]): string =>
 
 const beskrivSperre = (
   sperre: Slettesperre,
-  startromnummer: number | undefined,
+  startrom: string | undefined,
 ): string | undefined => {
   const setninger: string[] = [];
   const handlinger: string[] = [];
@@ -46,9 +45,9 @@ const beskrivSperre = (
   const { personerIRom } = sperre;
   if (personerIRom > 0) {
     const rommet =
-      startromnummer === undefined
+      startrom === undefined
         ? 'rommet der arbeidsgiveren starter'
-        : `${romvisning(startromnummer)}, der arbeidsgiveren starter`;
+        : `${startrom}, der arbeidsgiveren starter`;
     setninger.push(
       personerIRom === 1
         ? `1 jobbsøker sitter i ${rommet}.`
@@ -85,13 +84,12 @@ const beskrivSperre = (
  */
 export const lagSlettArbeidsgiverFeilmelding = (
   error: unknown,
-  startromnummer?: number,
+  startrom?: string,
 ): string => {
   const feil = RekbisError.ensure(error);
   if (feil.statuskode !== 409) return ukjentSlettefeiltekst;
   const sperre = lesSlettesperre(feil.details);
   return (
-    (sperre && beskrivSperre(sperre, startromnummer)) ??
-    generellSlettesperretekst
+    (sperre && beskrivSperre(sperre, startrom)) ?? generellSlettesperretekst
   );
 };
