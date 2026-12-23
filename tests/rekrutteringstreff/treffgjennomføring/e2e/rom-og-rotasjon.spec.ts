@@ -103,11 +103,11 @@ test('endrer romnavn, viser dem i romkort, matrise og oppmøte, og tilbakestille
       matrise.getByRole('columnheader', { name: navn }).first(),
     ).toBeVisible();
   }
-  const utenforKortet = await page
-    .locator('main section[aria-labelledby*="-rom-"]')
-    .evaluateAll(
-      (kort) => kort.filter((k) => k.scrollWidth > k.clientWidth + 1).length,
-    );
+  const romkort = romfordeling.getByRole('region');
+  await expect(romkort).toHaveCount(5);
+  const utenforKortet = await romkort.evaluateAll(
+    (kort) => kort.filter((k) => k.scrollWidth > k.clientWidth + 1).length,
+  );
   expect(utenforKortet).toBe(0);
 
   await romfordeling
