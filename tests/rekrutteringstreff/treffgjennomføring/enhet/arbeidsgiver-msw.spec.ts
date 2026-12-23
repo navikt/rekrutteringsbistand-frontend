@@ -950,10 +950,16 @@ test('romnavnene erstattes samlet og overlever flytting, ny fordeling og ny arbe
   expect(
     (await lagreRomnavn(['Fjellet', 'Fjorden', null, null, null])).status,
   ).toBe(200);
-  await kall(`/treffgjennomforing/romfordeling/${personTreffId}`, 'PUT', {
-    romnummer: 5,
-  });
-  await kall('/treffgjennomforing/romfordeling/fordel', 'POST');
+  expect(
+    (
+      await kall(`/treffgjennomforing/romfordeling/${personTreffId}`, 'PUT', {
+        romnummer: 5,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await kall('/treffgjennomforing/romfordeling/fordel', 'POST')).status,
+  ).toBe(200);
   await startMøteplan();
   await opprett(false);
   expect(await navn()).toEqual(['Fjellet', 'Fjorden', null, null, null, null]);
